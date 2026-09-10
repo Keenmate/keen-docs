@@ -16,32 +16,32 @@
  * as-is; they resolve against the --pc-* base tokens pure-css DOES emit (--pc-accent / --pc-danger /
  * --pc-main-bg / --pc-text-color-1 / --pc-border-color). Don't hand-tune — re-copy from pure-admin. */
 :root {
-  --pc-btn-primary-bg: #007bff;
-  --pc-btn-primary-bg-hover: rgb(51, 149.4, 255);
-  --pc-btn-primary-bg-light: color-mix(in srgb, var(--pc-btn-primary-bg) 5%, transparent);
-  --pc-btn-primary-text: #ffffff;
-  --pc-btn-secondary-bg: #6c757d;
-  --pc-btn-secondary-bg-hover: #545b62;
-  --pc-btn-secondary-text: #ffffff;
-  --pc-btn-secondary-outline-color: var(--pc-btn-secondary-bg);
-  --pc-btn-success-bg: var(--pc-success);
-  --pc-btn-success-bg-hover: rgb(26.4935064935, 153.5064935065, 73.2467532468);
-  --pc-btn-success-text: #ffffff;
-  --pc-btn-danger-bg: var(--pc-danger);
-  --pc-btn-danger-bg-hover: rgb(234.9802955665, 21.0197044335, 21.0197044335);
-  --pc-btn-danger-text: #ffffff;
-  --pc-btn-warning-bg: var(--pc-warning);
-  --pc-btn-warning-bg-hover: rgb(214.4769874477, 91.129707113, 5.5230125523);
-  --pc-btn-warning-text: #212529;
-  --pc-btn-info-bg: var(--pc-info);
-  --pc-btn-info-bg-hover: rgb(17.3333333333, 122.0869565217, 138.6666666667);
-  --pc-btn-info-text: #ffffff;
-  --pc-btn-light-bg: #f8f9fa;
-  --pc-btn-light-bg-hover: #e9ecef;
-  --pc-btn-light-text: #2c3e50;
-  --pc-btn-dark-bg: #343a40;
-  --pc-btn-dark-bg-hover: #1d2124;
-  --pc-btn-dark-text: #ffffff;
+  --pa-btn-primary-bg: #007bff;
+  --pa-btn-primary-bg-hover: rgb(51, 149.4, 255);
+  --pa-btn-primary-bg-light: color-mix(in srgb, var(--pa-btn-primary-bg) 5%, transparent);
+  --pa-btn-primary-text: #ffffff;
+  --pa-btn-secondary-bg: #6c757d;
+  --pa-btn-secondary-bg-hover: #545b62;
+  --pa-btn-secondary-text: #ffffff;
+  --pa-btn-secondary-outline-color: var(--pa-btn-secondary-bg);
+  --pa-btn-success-bg: var(--pc-success);
+  --pa-btn-success-bg-hover: rgb(26.4935064935, 153.5064935065, 73.2467532468);
+  --pa-btn-success-text: #ffffff;
+  --pa-btn-danger-bg: var(--pc-danger);
+  --pa-btn-danger-bg-hover: rgb(234.9802955665, 21.0197044335, 21.0197044335);
+  --pa-btn-danger-text: #ffffff;
+  --pa-btn-warning-bg: var(--pc-warning);
+  --pa-btn-warning-bg-hover: rgb(214.4769874477, 91.129707113, 5.5230125523);
+  --pa-btn-warning-text: #212529;
+  --pa-btn-info-bg: var(--pc-info);
+  --pa-btn-info-bg-hover: rgb(17.3333333333, 122.0869565217, 138.6666666667);
+  --pa-btn-info-text: #ffffff;
+  --pa-btn-light-bg: #f8f9fa;
+  --pa-btn-light-bg-hover: #e9ecef;
+  --pa-btn-light-text: #2c3e50;
+  --pa-btn-dark-bg: #343a40;
+  --pa-btn-dark-bg-hover: #1d2124;
+  --pa-btn-dark-text: #ffffff;
 }
 .kd-btn {
   display: inline-flex;
@@ -65,7 +65,7 @@
 .kd-btn--primary {
   background-color: var(--pc-accent);
   border-color: var(--pc-accent);
-  color: var(--pc-btn-primary-text);
+  color: var(--pa-btn-primary-text);
 }
 .kd-btn--primary:hover {
   background-color: var(--pc-accent);
@@ -81,22 +81,22 @@
   border-color: var(--pc-accent);
 }
 .kd-btn--danger {
-  background-color: var(--pc-btn-danger-bg);
-  border-color: var(--pc-btn-danger-bg);
-  color: var(--pc-btn-danger-text);
+  background-color: var(--pa-btn-danger-bg);
+  border-color: var(--pa-btn-danger-bg);
+  color: var(--pa-btn-danger-text);
 }
 .kd-btn--danger:hover {
-  background-color: var(--pc-btn-danger-bg-hover);
-  border-color: var(--pc-btn-danger-bg-hover);
+  background-color: var(--pa-btn-danger-bg-hover);
+  border-color: var(--pa-btn-danger-bg-hover);
 }
 .kd-btn--outline-secondary {
   background-color: transparent;
-  border-color: var(--pc-btn-secondary-outline-color);
-  color: var(--pc-btn-secondary-outline-color);
+  border-color: var(--pa-btn-secondary-outline-color);
+  color: var(--pa-btn-secondary-outline-color);
 }
 .kd-btn--outline-secondary:hover {
-  background-color: var(--pc-btn-secondary-bg);
-  color: var(--pc-btn-secondary-text);
+  background-color: var(--pa-btn-secondary-bg);
+  color: var(--pa-btn-secondary-text);
 }
 .kd-btn:disabled {
   opacity: 0.65;

@@ -54,8 +54,8 @@
   --pc-sidebar-text: #6c757d;
   --pc-sidebar-text-secondary: #7a8a99;
   --pc-main-bg: #ffffff;
-  --pc-card-bg: #ffffff;
-  --pc-card-header-bg: linear-gradient(180deg, #ffffff, #fcfcfd);
+  --pa-card-bg: #ffffff;
+  --pa-card-header-bg: linear-gradient(180deg, #ffffff, #fcfcfd);
   --pc-border-color: #e1e5e9;
   --pc-text-color-1: #2c3e50;
   --pc-text-color-2: #54626f;
@@ -336,8 +336,8 @@ html.pa-mode-dark {
   --pc-sidebar-bg: #171f27;
   --pc-sidebar-text: #a9b6c2;
   --pc-main-bg: #171f27;
-  --pc-card-bg: #171f27;
-  --pc-card-header-bg: linear-gradient(180deg, #1a232c, #171f27);
+  --pa-card-bg: #171f27;
+  --pa-card-header-bg: linear-gradient(180deg, #1a232c, #171f27);
   --pc-border-color: #2a3540;
   --pc-text-color-1: #e7ecf1;
   --pc-text-color-2: #a9b6c2;

@@ -33,7 +33,7 @@
   --pc-sidebar-bg:#ffffff;
   --pc-sidebar-text:#333333;
   --pc-main-bg:#ffffff;
-  --pc-card-bg:#ffffff;
+  --pa-card-bg:#ffffff;
   --pc-border-color:#e5e7eb;
   --pc-text-color-1:#1a1a1a;
   --pc-text-color-2:#333333;
@@ -135,7 +135,7 @@ html.pa-mode-dark{
   color-scheme:dark;
   --base-page-bg:#15181c; --base-main-bg:#1a1e23; --base-subtle-bg:#20252b;
   --base-border-color:#2a2e34; --base-text-color-1:#e8eaed; --base-text-color-2:#c7cbd1; --base-text-color-3:#9aa0a8;
-  --pc-sidebar-bg:#14171b; --pc-main-bg:#1a1e23; --pc-card-bg:#1a1e23;
+  --pc-sidebar-bg:#14171b; --pc-main-bg:#1a1e23; --pa-card-bg:#1a1e23;
   --pc-border-color:#2a2e34; --pc-text-color-1:#e8eaed; --pc-text-color-2:#c7cbd1;
 }
 html.pa-mode-dark .kd-page p,html.pa-mode-dark .km-col__body p,html.pa-mode-dark .km-callout__body p,html.pa-mode-dark .km-card__body p{color:#c7cbd1}
