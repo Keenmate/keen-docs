@@ -44,13 +44,17 @@ config :keen_docs, KeenDocs.Extensions.App,
   context: %{site: "keen-docs harness"},
   runtime: "/apps_runtime.js"
 
-# DB connection for KeenDocs.Repo (raw Postgrex — no Ecto). Targets the `keen_docs`
-# database built by debee in ../keen-docs-database; mirrors the db-gen connection in
-# .local.db-gen.json (role name == password == "keen_docs"). Dev-targeting for now —
-# move to env-specific config (dev/runtime) when the app is Phoenix-ified.
-config :keen_docs, KeenDocs.Repo,
-  hostname: "db-01.km8.local",
-  port: 5432,
-  username: "keen_docs",
-  password: "keen_docs",
-  database: "keen_docs"
+# ── config layering (Bliss four-tier) ────────────────────────────────────────
+# 1. this file            — cross-environment defaults (checked in)
+# 2. <env>.exs            — what differs per environment, same for everyone (checked in)
+# 3. .local.exs           — per-developer, EVERY environment (gitignored)
+# 4. <env>.local.exs      — per-developer, ONE environment (gitignored, the common shape)
+#
+# The `File.regular?/1` guards mean a missing override is silent, so a fresh clone boots with
+# no .local.exs present. Put machine-specific values (your local Postgres, a path: dep) in a
+# .local.exs — NOT here, and not in <env>.exs, where they would force every other developer to
+# either share your value or override it.
+import_config "#{config_env()}.exs"
+
+File.regular?("config/.local.exs") && import_config(".local.exs")
+File.regular?("config/#{config_env()}.local.exs") && import_config("#{config_env()}.local.exs")

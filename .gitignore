@@ -37,3 +37,9 @@ keen_docs-*.tar
 /.elixir_ls/
 /.elixir-tools/
 .DS_Store
+
+# Per-developer config overrides (Bliss four-tier layering — see config/config.exs).
+# .local.exs applies to every environment; <env>.local.exs to one. Never committed: they
+# carry local DB credentials, path: deps and personal service registrations.
+config/.local.exs
+config/*.local.exs
