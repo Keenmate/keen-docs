@@ -124,6 +124,39 @@
   flex-shrink: 0;
 }
 
+/* ---- icons ----
+ * A mask box painted with currentColor, reading the shared --base-icon-* contract that
+ * @keenmate/pure-css emits. Same mechanism pure-css uses for its own shell chevrons since
+ * rc08, so one --base-icon-user override re-skins keen-docs, pure-admin components and the
+ * KeenMate web components together.
+ *
+ * Why not the emoji these replaced (U+1F464, U+2699, U+1F50D, U+2715): a colour-emoji glyph
+ * paints in the platform's own palette and IGNORES `color`, so it could never follow the
+ * theme, and its metrics differ per OS. A mask inherits colour from the element.
+ *
+ * The span carries NO text -- font-size:0 keeps any stray character from doubling the glyph.
+ * Size with the --kd-icon-size custom property (default 1.6rem) on the element or a parent.
+ *
+ * NOTE: star / notes / help stay as emoji for now -- the --base-icon-* contract has no token
+ * for them. Author those in ../base-css-variables first, then mirror into pure-css.
+ */
+.kd-icon {
+  display: inline-block;
+  flex-shrink: 0;
+  inline-size: var(--kd-icon-size, 1.6rem);
+  block-size: var(--kd-icon-size, 1.6rem);
+  font-size: 0;
+  background-color: currentColor;
+  -webkit-mask: var(--kd-icon-glyph) center / contain no-repeat;
+  mask: var(--kd-icon-glyph) center / contain no-repeat;
+}
+.kd-icon--user     { --kd-icon-glyph: var(--base-icon-user); }
+.kd-icon--settings { --kd-icon-glyph: var(--base-icon-settings); }
+.kd-icon--search   { --kd-icon-glyph: var(--base-icon-search); }
+.kd-icon--close    { --kd-icon-glyph: var(--base-icon-close); }
+.kd-icon--remove   { --kd-icon-glyph: var(--base-icon-remove); }
+.kd-icon--caret-down { --kd-icon-glyph: var(--base-icon-caret-down); }
+
 /* ---- checkbox ---- */
 .kd-checkbox { display:inline-flex; align-items:center; gap:.7rem; cursor:pointer;
   font-size:1.36rem; color:var(--base-text-color-1,#1a2233); }
@@ -189,7 +222,7 @@
   padding:2rem; border-bottom:1px solid var(--base-border-color,#e5e9f0); }
 .kd-profile-panel__avatar { flex:0 0 auto; width:4.8rem; height:4.8rem; border-radius:50%;
   display:flex; align-items:center; justify-content:center; background:var(--base-subtle-bg,#eef1f5); }
-.kd-profile-panel__avatar-icon { font-size:2.4rem; }
+.kd-profile-panel__avatar-icon { --kd-icon-size:2.4rem; }
 .kd-profile-panel__info { flex:1; min-width:0; }
 .kd-profile-panel__name { margin:0; font-size:1.6rem; }
 .kd-profile-panel__email { margin:.2rem 0 .4rem; font-size:1.24rem; color:var(--base-text-color-2,#64748b); }
@@ -205,7 +238,7 @@
 .kd-profile-panel__nav-item { display:flex; align-items:center; gap:1rem; padding:.9rem 1rem;
   border-radius:6px; color:var(--base-text-color-1,#1a2233); text-decoration:none; font-size:1.4rem; }
 .kd-profile-panel__nav-item:hover { background:var(--base-subtle-bg,#eef1f5); text-decoration:none; }
-.kd-profile-panel__nav-icon { font-size:1.5rem; }
+.kd-profile-panel__nav-icon { --kd-icon-size:1.6rem; }
 .kd-profile-panel__favorites { display:flex; flex-direction:column; gap:.4rem; }
 .kd-profile-panel__favorite-item { display:flex; align-items:center; gap:.8rem; padding:.8rem 1rem;
   border-radius:6px; cursor:pointer; font-size:1.36rem; }

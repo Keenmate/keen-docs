@@ -120,7 +120,7 @@ defmodule KeenDocs.Web.View do
       # input. We keep the native chrome but slot a real submittable <input> where the placeholder
       # span sits — the first place the pure-css contract had to bend (see harness `.pc-navbar-search__input`).
       ~s(<form class="pc-navbar-search pc-navbar-search--md kd-search" action="/search" method="get" role="search">) <>
-        ~s(<span class="pc-navbar-search__icon" aria-hidden="true">&#128269;</span>) <>
+        ~s(<span class="pc-navbar-search__icon kd-icon kd-icon--search" aria-hidden="true"></span>) <>
         ~s(<input class="pc-navbar-search__input" name="q" value="#{esc(opts[:q] || "")}" placeholder="Search docs…" autocomplete="off" aria-label="Search docs" />) <>
         ~s(<span class="pc-navbar-search__shortcut" aria-hidden="true"><kbd>/</kbd></span>) <>
         ~s(</form>)
@@ -554,7 +554,7 @@ defmodule KeenDocs.Web.View do
     # `()` in `kdToggleProfile()` as nested delimiters. Mirrors mode_toggle_html.
     onclick = "kdToggleProfile()"
 
-    ~s(<button type="button" class="pc-navbar__profile-btn" onclick="#{onclick}" aria-label="Open profile"><span class="kd-btn__icon">&#128100;</span><span class="pc-navbar__profile-name">Guest</span></button>)
+    ~s(<button type="button" class="pc-navbar__profile-btn" onclick="#{onclick}" aria-label="Open profile"><span class="kd-btn__icon kd-icon kd-icon--user" aria-hidden="true"></span><span class="pc-navbar__profile-name">Guest</span></button>)
   end
 
   # The slide-in profile panel — keen-docs' own, modeled on pure-admin (header · tabs · Profile nav · Favorites ·
@@ -566,13 +566,13 @@ defmodule KeenDocs.Web.View do
       <div class="kd-profile-panel__overlay" onclick="kdCloseProfile()"></div>
       <div class="kd-profile-panel__content">
         <div class="kd-profile-panel__header">
-          <div class="kd-profile-panel__avatar"><span class="kd-profile-panel__avatar-icon">&#128100;</span></div>
+          <div class="kd-profile-panel__avatar"><span class="kd-profile-panel__avatar-icon kd-icon kd-icon--user" aria-hidden="true"></span></div>
           <div class="kd-profile-panel__info">
             <h3 class="kd-profile-panel__name" title="Guest">Guest</h3>
             <p class="kd-profile-panel__email" title="not signed in">not signed in</p>
             <span class="kd-badge">Reader</span>
           </div>
-          <button class="kd-profile-panel__close" onclick="kdCloseProfile()" aria-label="Close profile">&#10005;</button>
+          <button class="kd-profile-panel__close" onclick="kdCloseProfile()" aria-label="Close profile"><span class="kd-icon kd-icon--close" aria-hidden="true"></span></button>
         </div>
         <div class="kd-profile-panel__tabs">
           <div class="kd-tabs kd-tabs--full">
@@ -583,16 +583,16 @@ defmodule KeenDocs.Web.View do
         <div class="kd-profile-panel__body">
           <div class="kd-tabs__panel kd-tabs__panel--active" data-profile-panel="profile">
             <nav class="kd-profile-panel__nav"><ul>
-              <li><a href="#" class="kd-profile-panel__nav-item"><span class="kd-profile-panel__nav-icon">&#128100;</span>Profile settings</a></li>
+              <li><a href="#" class="kd-profile-panel__nav-item"><span class="kd-profile-panel__nav-icon kd-icon kd-icon--user" aria-hidden="true"></span>Profile settings</a></li>
               <li><a href="#" class="kd-profile-panel__nav-item"><span class="kd-profile-panel__nav-icon">&#128221;</span>My notes</a></li>
-              <li><a href="#" class="kd-profile-panel__nav-item"><span class="kd-profile-panel__nav-icon">&#9881;</span>Preferences</a></li>
+              <li><a href="#" class="kd-profile-panel__nav-item"><span class="kd-profile-panel__nav-icon kd-icon kd-icon--settings" aria-hidden="true"></span>Preferences</a></li>
               <li><a href="#" class="kd-profile-panel__nav-item"><span class="kd-profile-panel__nav-icon">&#10067;</span>Help &amp; support</a></li>
             </ul></nav>
           </div>
           <div class="kd-tabs__panel" data-profile-panel="favorites">
             <div class="kd-profile-panel__favorites"><ul>
-              <li><div class="kd-profile-panel__favorite-item" data-href="/web-multiselect"><span class="kd-profile-panel__favorite-icon">&#11088;</span><span class="kd-profile-panel__favorite-label">Web MultiSelect</span><button class="kd-profile-panel__favorite-remove" title="Remove">&#10005;</button></div></li>
-              <li><div class="kd-profile-panel__favorite-item" data-href="/backend-guidelines"><span class="kd-profile-panel__favorite-icon">&#11088;</span><span class="kd-profile-panel__favorite-label">Backend guidelines</span><button class="kd-profile-panel__favorite-remove" title="Remove">&#10005;</button></div></li>
+              <li><div class="kd-profile-panel__favorite-item" data-href="/web-multiselect"><span class="kd-profile-panel__favorite-icon">&#11088;</span><span class="kd-profile-panel__favorite-label">Web MultiSelect</span><button class="kd-profile-panel__favorite-remove" title="Remove"><span class="kd-icon kd-icon--remove" aria-hidden="true"></span></button></div></li>
+              <li><div class="kd-profile-panel__favorite-item" data-href="/backend-guidelines"><span class="kd-profile-panel__favorite-icon">&#11088;</span><span class="kd-profile-panel__favorite-label">Backend guidelines</span><button class="kd-profile-panel__favorite-remove" title="Remove"><span class="kd-icon kd-icon--remove" aria-hidden="true"></span></button></div></li>
             </ul></div>
             <div class="kd-profile-panel__favorites-add"><button class="kd-btn kd-btn--sm kd-btn--outline-secondary kd-btn--block">+ Add current page</button></div>
           </div>
@@ -615,7 +615,7 @@ defmodule KeenDocs.Web.View do
   defp settings_panel_html do
     """
     <div class="kd-settings-panel" id="kdSettingsPanel">
-      <button class="kd-settings-panel__toggle" id="kdSettingsToggle" type="button" title="Settings" aria-label="Settings">&#9881;</button>
+      <button class="kd-settings-panel__toggle" id="kdSettingsToggle" type="button" title="Settings" aria-label="Settings"><span class="kd-icon kd-icon--settings" aria-hidden="true"></span></button>
       <div class="kd-settings-panel__content">
         <h3 class="kd-settings-panel__title">Settings</h3>
         <div class="kd-settings-panel__section">
@@ -892,9 +892,11 @@ defmodule KeenDocs.Web.View do
        pc-navmenu__dropdown; pc-navbar-search). The harness only adds the dropdown caret and bends
        the search trigger to carry a real submittable input where its placeholder span would sit. */
     /* dropdown caret drawn as a pseudo-element (NOT text) so fit.js's labelOf() doesn't
-       copy it into the rebuilt sidebar label — otherwise the folded item shows our ▾ AND the sidebar
-       toggle's own chevron (double marker). */
-    .pc-navmenu > ul > li.pc-navmenu__item--has-dropdown > a::after{content:"▾";font-size:.85em;opacity:.6;margin-inline-start:.4rem}
+       copy it into the rebuilt sidebar label — otherwise the folded item shows our caret AND the
+       sidebar toggle's own chevron (double marker). Painted as a --base-icon-caret-down mask
+       rather than a text caret character: a glyph could still be picked up as content and its
+       metrics vary per platform, whereas a mask inherits currentColor and follows the theme. */
+    .pc-navmenu > ul > li.pc-navmenu__item--has-dropdown > a::after{content:"";display:inline-block;inline-size:1.2rem;block-size:1.2rem;vertical-align:-0.1rem;opacity:.6;margin-inline-start:.4rem;background-color:currentColor;-webkit-mask:var(--base-icon-caret-down) center/contain no-repeat;mask:var(--base-icon-caret-down) center/contain no-repeat}
     /* active top-nav item + the fit-nav "Browse" section come from pure-css:
        .pc-navmenu__item--active (currentColor pill) and .pc-sidebar__section. */
     /* on-bar utility text links in pc-navbar__end (Resolve, per-doc_set header_links) — styled like
