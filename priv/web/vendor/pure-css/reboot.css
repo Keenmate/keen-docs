@@ -38,6 +38,10 @@ ul li, ol li {
   margin-bottom: 0.4rem;
 }
 
+ul {
+  list-style-type: var(--pc-list-bullet-type, var(--base-list-bullet-type, disc));
+}
+
 ul.unstyled, ol.unstyled {
   list-style: none;
   padding-inline-start: 0;
