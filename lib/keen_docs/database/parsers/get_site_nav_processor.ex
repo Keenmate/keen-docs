@@ -28,7 +28,7 @@ defmodule KeenDocs.Database.Parsers.GetSiteNavParser do
     {:ok, results}
   end
 
-  defp parse_row([level, node_path, label, full_title, slug, doc_set_code, url, is_section, has_children]) do
+  defp parse_row([level, node_path, label, full_title, slug, doc_set_code, url, is_section, has_children, sort_order]) do
     {:ok, %GetSiteNavModel{
       level: level,
       node_path: node_path,
@@ -39,6 +39,7 @@ defmodule KeenDocs.Database.Parsers.GetSiteNavParser do
       url: url,
       is_section: is_section,
       has_children: has_children,
+      sort_order: sort_order,
     }}
   end
 

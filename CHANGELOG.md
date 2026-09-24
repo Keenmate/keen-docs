@@ -6,6 +6,64 @@ everything lives under Unreleased until the first tagged version.
 
 ## [Unreleased]
 
+### Changed — the navbar degrades by declared priority, not by media queries (2026-09-24)
+
+The header was cramped: the search field squeezed to a sliver, its `/` hint wrapping to a second
+line, the brand splitting into "keen-/docs". Root cause was that keen-docs used only **half** of
+pure-css's `fit.js` — the *nav collapse* half (`data-pc-fit-nav`) — and hand-rolled the other half
+as four viewport media queries. A viewport query can't know what is actually in the bar, so a
+doc_set with four `header_links` and one with none degraded at the same width.
+
+- **Fit slot ladder (`view.ex`).** `pc-navbar__end` is armed with `data-pc-fit-auto`; every on-bar
+  control now declares its own `data-pc-fit` + priority, degrading lowest-first:
+  `10` per-doc_set `header_links` → `15` `.kd-brand-set` → `20` Resolve → `25` `.kd-brand-label` →
+  `30` `.kd-cta__label` → `40` `.kd-cta` → `45` search `/`-hint → `50` the search. `.kd-mode` and the
+  profile button carry `data-pc-fit-ignore` — they stay reachable at every width. **Deleted** the
+  1200 / 1150 / 768 / 560 media queries. The burger moved out of `pc-navbar__start` to be a direct
+  child of `pc-navbar__inner` (matching pure-admin) so it sits outside the degradable zones.
+- **The search relocates instead of disappearing.** It was `display:none` below 560px; it is now a
+  `data-pc-fit-managed` relocate slot. fit measures and decides and hides the bar copy, but moves no
+  DOM — new `priv/web/keendocs/navbar-search.js` reveals the sidebar twin
+  (`.pc-sidebar__search--input`, a component pure-css owns) on the `pc:fit-relocate` event and carries
+  a half-typed query across the swap. Two copies, one visible, each using its own native component.
+  The aside's self-hide gained a `:not(:has(.pc-sidebar__search:not([hidden])))` guard so the
+  sidebar-less hub reveals itself when the search lands there.
+- **Fixed: the search box had no chrome at all.** Despite the name, **`.pc-navbar-search` is not a
+  pure-css component** — the foundation references it only from a `:has()` rule and a fit.js comment;
+  the real box lives in pure-admin core (`_command-palette.scss`), which keen-docs deliberately does
+  not depend on. So the search rendered as bare inline content and *wrapped* rather than overflowing
+  — and wrapped content never exceeds `clientWidth`, so fit saw no deficit and the row silently grew
+  instead of shedding. `harness_css/0` now supplies the box, modelled on the `.pc-sidebar__search`
+  twin pure-css *does* own (same height, tokens, radius) so the two swapped boxes read as one
+  component. Written up for upstream in **`docs/pure-css-feedback.md`**.
+- **Fixed: the brand wrapped.** `.kd-brand` is now also `.pc-app-header`, inheriting pure-css's
+  `white-space: nowrap` + `flex-shrink: 0` instead of splitting mid-word.
+- **Removed two local copies of rules pure-css now owns** — `.pc-navbar__center:has(.kd-search)`
+  (upstream as `:has(.pc-navbar-search)`) and the `start`-shrink workaround (upstream as
+  `.pc-navbar__start:has(.pc-navmenu[data-pc-fit-nav])`).
+
+### Added — `header.navCollapse` theme key + data-driven nav priority (2026-09-24)
+
+- **How the top nav folds is now a theme decision** (`themes.ex` render contract):
+  `"menu"` (new default — a generated "More ▾" dropdown that stays in the bar), `"sidebar"` (the
+  previous behaviour: real `.pc-sidebar__*` items under "Browse" in `#kd-nav-overflow`), or `"off"`.
+  Both destinations are declared unconditionally, so a theme switches modes with one key and no
+  markup change.
+- **Per-item collapse priority comes from the data, not DOM order.** `get_site_nav` now projects
+  `sort_order`, which `nav_priority/2` inverts (`100 - sort_order`) so the item an editor put first
+  is the last to yield; the active section is pinned at `900` above the whole ladder. Previously
+  every non-active item tied at the default and shed in markup order.
+
+### Fixed — `make db-gen` deleted committed code on macOS (2026-09-24)
+
+The target ran `rm -rf lib/keen_docs/database` **before** invoking `./db-gen-linux`, for which there
+is no darwin build — so on a Mac it removed 25 committed generated files and then failed, leaving
+nothing. `db-gen` now selects by platform, **preflights the generator before deleting anything**, and
+on macOS runs the linux binary through an amd64 podman container (rewriting the connection host into
+the gitignored `.local.db-gen.json` rather than putting the DB password on a command line). Verified:
+a full wipe-and-regenerate produces a byte-identical tree.
+
+
 ### Changed — pure-css-only: adopt the rc06 app shell + JS runtime, drop the pure-admin dependency (2026-08-30)
 
 `@keenmate/pure-css` rc05 relocated the whole **app shell** (navbar / sidebar / layout / footer) into

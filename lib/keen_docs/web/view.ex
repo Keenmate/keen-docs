@@ -40,7 +40,7 @@ defmodule KeenDocs.Web.View do
         # `pc-layout__sidebar--resizable` (sidebar-resize.js keys off it to append the handle + write
         # --pc-local-sidebar-width). Server-render WITHOUT it so the panel is the single source of that
         # state. Full-height + internal scroll still come from the sticky app-shell (body.pc-layout--sticky).
-        ~s(<aside class="pc-layout__sidebar kd-sidebar">#{overflow_host}#{sidebar || ""}</aside>)
+        ~s(<aside class="pc-layout__sidebar kd-sidebar">#{sidebar_search_form(opts, regions)}#{overflow_host}#{sidebar || ""}</aside>)
       else
         ""
       end
@@ -70,15 +70,15 @@ defmodule KeenDocs.Web.View do
     <body class="pc-layout--sticky">
       <nav class="pc-navbar">
         <div class="pc-navbar__inner">
+          <button class="pc-navbar__burger burger-menu" type="button" onclick="kdToggleSidebar()" aria-label="Toggle sidebar"><span></span><span></span><span></span></button>
           <div class="pc-navbar__start">
-            <button class="pc-navbar__burger burger-menu" type="button" onclick="kdToggleSidebar()" aria-label="Toggle sidebar"><span></span><span></span><span></span></button>
-            <div class="kd-brand">#{brand_html(rb, docset)}</div>
-            #{if header_cfg(rb)["nav"] == "off", do: "", else: top_nav_html(active_top_code(docset))}
+            <div class="pc-app-header kd-brand">#{brand_html(rb, docset)}</div>
+            #{if header_cfg(rb)["nav"] == "off", do: "", else: top_nav_html(active_top_code(docset), header_cfg(rb)["navCollapse"])}
           </div>
           <div class="pc-navbar__center">
             #{search_form(opts, regions)}
           </div>
-          <div class="pc-navbar__end">
+          <div class="pc-navbar__end" data-pc-fit-auto>
             #{header_end_html(rb, docset)}
           </div>
         </div>
@@ -100,6 +100,7 @@ defmodule KeenDocs.Web.View do
       <script src="/vendor/pure-css/navbar-dropdown.js"></script>
       <script src="/vendor/pure-css/sidebar-resize.js"></script>
       <script>#{layout_js()}</script>
+      <script src="/keendocs/navbar-search.js"></script>
       <script src="/keendocs/settings-panel.js"></script>
       <script>window.pureCss&&pureCss.components&&pureCss.components.initAll(document);</script>
     #{opts[:footer] || ""}</body>
@@ -119,10 +120,35 @@ defmodule KeenDocs.Web.View do
       # pure-css's `.pc-navbar-search` is a click-trigger box (icon · placeholder · kbd), not an
       # input. We keep the native chrome but slot a real submittable <input> where the placeholder
       # span sits — the first place the pure-css contract had to bend (see harness `.pc-navbar-search__input`).
-      ~s(<form class="pc-navbar-search pc-navbar-search--md kd-search" action="/search" method="get" role="search">) <>
+      ~s(<form class="pc-navbar-search pc-navbar-search--md kd-search" action="/search" method="get" role="search") <>
+        ~s( data-pc-fit="relocate" data-pc-fit-target="sidebar" data-pc-fit-managed data-pc-fit-priority="50">) <>
         ~s(<span class="pc-navbar-search__icon kd-icon kd-icon--search" aria-hidden="true"></span>) <>
         ~s(<input class="pc-navbar-search__input" name="q" value="#{esc(opts[:q] || "")}" placeholder="Search docs…" autocomplete="off" aria-label="Search docs" />) <>
-        ~s(<span class="pc-navbar-search__shortcut" aria-hidden="true"><kbd>/</kbd></span>) <>
+        ~s(<span class="pc-navbar-search__shortcut" aria-hidden="true" data-pc-fit="hide" data-pc-fit-priority="45"><kbd>/</kbd></span>) <>
+        ~s(</form>)
+    end
+  end
+
+  # The sidebar counterpart of the header search, rendered `hidden` on every page and revealed by
+  # navbar-search.js when fit.js decides the bar can no longer hold the header one.
+  #
+  # Why a SECOND form instead of moving the first: the navbar slot is `data-pc-fit-managed`, so
+  # fit.js only DECIDES (and hides the bar copy) — it performs no DOM move and we own placement.
+  # That is what lets the two copies use their own native pure-css components: `.pc-navbar-search`
+  # in the bar, `.pc-sidebar__search--input` here. Relocating the node itself would drag the
+  # navbar's chrome (and its `/` shortcut hint, meaningless once it leaves the bar) into a sidebar
+  # that already ships a purpose-built component for the job.
+  #
+  # Deliberately NOT wrapped in `.pc-sidebar__item`: that class is what the aside's self-hide rule
+  # tests for, so an always-present wrapper would pin every sidebar-less page's aside open.
+  defp sidebar_search_form(opts, regions) do
+    if Map.get(regions, "search", "center") == "off" do
+      ""
+    else
+      ~s(<form class="pc-sidebar__search pc-sidebar__search--input kd-sidebar-search" hidden) <>
+        ~s( action="/search" method="get" role="search">) <>
+        ~s(<button type="submit" class="pc-sidebar__search-icon" aria-label="Search docs"></button>) <>
+        ~s(<input type="search" name="q" class="pc-sidebar__search-field" value="#{esc(opts[:q] || "")}" placeholder="Search docs…" autocomplete="off" aria-label="Search docs" />) <>
         ~s(</form>)
     end
   end
@@ -139,7 +165,7 @@ defmodule KeenDocs.Web.View do
 
     [
       if(h["links"] == "off", do: "", else: header_links(docset)),
-      if(h["resolve"] == false, do: "", else: ~s(<a class="kd-top-link" href="/resolve">Resolve package.json →</a>)),
+      if(h["resolve"] == false, do: "", else: ~s(<a class="kd-top-link" href="/resolve" data-pc-fit="hide" data-pc-fit-priority="20">Resolve package.json →</a>)),
       header_cta_html(h["cta"]),
       if(h["modeToggle"] == false, do: "", else: mode_toggle_html()),
       if(h["profile"] == false, do: "", else: profile_btn_html())
@@ -153,8 +179,13 @@ defmodule KeenDocs.Web.View do
   defp header_cta_html(%{"url" => url} = cta) when is_binary(url) do
     variant = cta["style"] || "primary"
     icon = if cta["icon"], do: ~s(<span class="kd-btn__icon" aria-hidden="true">#{cta["icon"]}</span>), else: ""
-    label = if cta["label"], do: ~s(<span class="kd-cta__label">#{esc(cta["label"])}</span>), else: ""
-    ~s(<a class="kd-btn kd-btn--#{esc(variant)} kd-btn--sm kd-cta" href="#{esc(url)}" target="_blank" rel="noopener">#{icon}#{label}</a>)
+
+    label =
+      if cta["label"],
+        do: ~s(<span class="kd-cta__label" data-pc-fit="hide" data-pc-fit-priority="30">#{esc(cta["label"])}</span>),
+        else: ""
+
+    ~s(<a class="kd-btn kd-btn--#{esc(variant)} kd-btn--sm kd-cta" href="#{esc(url)}" target="_blank" rel="noopener" data-pc-fit="hide" data-pc-fit-priority="40">#{icon}#{label}</a>)
   end
 
   defp header_cta_html(_), do: ""
@@ -413,7 +444,9 @@ defmodule KeenDocs.Web.View do
   a level-1 section with children becomes a hover dropdown of its level-2 links. Each leaf
   targets a doc_set (→ its homepage), an internal site_page, or an external URL.
   """
-  def top_nav_html(active_code \\ nil) do
+  def top_nav_html(active_code \\ nil, collapse \\ nil) do
+    mode = if collapse in ["menu", "sidebar", "off"], do: collapse, else: "menu"
+
     case hub_nav() do
       [] ->
         ""
@@ -427,9 +460,7 @@ defmodule KeenDocs.Web.View do
             active = top_active?(n, kids, active_code)
 
             act = if active, do: " pc-navmenu__item--active", else: ""
-            # the fit engine no longer auto-pins the active item — pin it ourselves so the current section keeps
-            # its bar spot and the rest collapse into the sidebar first (highest priority drops last).
-            prio = if active, do: ~s( data-pc-fit-nav-priority="100"), else: ""
+            prio = ~s( data-pc-fit-nav-priority="#{nav_priority(n, active)}")
 
             if n.is_section and kids != [] do
               {href, _ext?} = nav_href(n)
@@ -443,12 +474,28 @@ defmodule KeenDocs.Web.View do
             end
           end)
 
-        # pure-css's fit.js: as the header narrows it folds the lowest-priority
-        # top-nav items into the sidebar (target #kd-nav-overflow) under a "Browse" .pc-sidebar__section
-        # — leaves become links, dropdowns become collapsible groups. The --active item auto-pins.
-        ~s(<nav class="pc-navmenu" data-pc-fit-nav="sidebar" data-pc-fit-nav-label="Browse" data-pc-fit-nav-target="#kd-nav-overflow"><ul>#{items}</ul></nav>)
+        # pure-css's fit.js folds the lowest-priority top-nav items as the header narrows. WHERE they
+        # go is the theme's `header.navCollapse`: "menu" (default) collapses them into a generated
+        # "More ▾" dropdown that stays in the bar; "sidebar" rebuilds them as real .pc-sidebar__*
+        # entries under a "Browse" section in #kd-nav-overflow (leaves → links, dropdowns →
+        # collapsible groups); "off" never folds. Both destinations are declared unconditionally so
+        # a theme can switch modes without any other markup change — the unused one is ignored.
+        ~s(<nav class="pc-navmenu" data-pc-fit-nav="#{mode}" data-pc-fit-nav-more-label="More") <>
+          ~s( data-pc-fit-nav-label="Browse" data-pc-fit-nav-target="#kd-nav-overflow"><ul>#{items}</ul></nav>)
     end
   end
+
+  # The collapse priority of one top-nav item. fit.js degrades LOWEST first, so the editorial
+  # `sort_order` (0 = first in the nav) is INVERTED: the item an editor put first is the last to
+  # yield. Before this the whole nav tied at the default and collapsed in DOM order, which meant the
+  # bar's shedding order was an accident of markup rather than a decision anyone made.
+  #
+  # The active section is pinned above the entire ladder: whatever else folds away, the entry for the
+  # page you are reading keeps its spot in the bar. (fit.js no longer auto-pins it — that is ours.)
+  @nav_priority_active 900
+  @nav_priority_base 100
+  defp nav_priority(_n, true), do: @nav_priority_active
+  defp nav_priority(n, _active), do: max(0, @nav_priority_base - (Map.get(n, :sort_order) || 0))
 
   # Is this top-nav node the one for the current doc_set? A leaf matches its own doc_set_code; a
   # section matches when any of its children targets the active doc_set (e.g. "Components" ← the
@@ -545,7 +592,7 @@ defmodule KeenDocs.Web.View do
       "var d=document.documentElement.classList.toggle('pc-mode-dark');" <>
         "try{localStorage.setItem('kd-mode',d?'dark':'light');}catch(e){}"
 
-    ~s(<button type="button" class="kd-mode" onclick="#{onclick}" title="Toggle dark mode" aria-label="Toggle dark mode">◑</button>)
+    ~s(<button type="button" class="kd-mode" onclick="#{onclick}" title="Toggle dark mode" aria-label="Toggle dark mode" data-pc-fit-ignore>◑</button>)
   end
 
   # The navbar trigger for the profile panel (pure-css's `pc-navbar__profile-btn`).
@@ -554,7 +601,7 @@ defmodule KeenDocs.Web.View do
     # `()` in `kdToggleProfile()` as nested delimiters. Mirrors mode_toggle_html.
     onclick = "kdToggleProfile()"
 
-    ~s(<button type="button" class="pc-navbar__profile-btn" onclick="#{onclick}" aria-label="Open profile"><span class="kd-btn__icon kd-icon kd-icon--user" aria-hidden="true"></span><span class="pc-navbar__profile-name">Guest</span></button>)
+    ~s(<button type="button" class="pc-navbar__profile-btn" onclick="#{onclick}" aria-label="Open profile" data-pc-fit-ignore><span class="kd-btn__icon kd-icon kd-icon--user" aria-hidden="true"></span><span class="pc-navbar__profile-name">Guest</span></button>)
   end
 
   # The slide-in profile panel — keen-docs' own, modeled on pure-admin (header · tabs · Profile nav · Favorites ·
@@ -732,7 +779,7 @@ defmodule KeenDocs.Web.View do
 
         label_html =
           if (label && label != "") or suffix != "",
-            do: ~s(<span class="kd-brand-label">#{esc(label || "")}#{suffix}</span>),
+            do: ~s(<span class="kd-brand-label" data-pc-fit="hide" data-pc-fit-priority="25">#{esc(label || "")}#{suffix}</span>),
             else: ""
 
         logo_html <> label_html
@@ -747,7 +794,7 @@ defmodule KeenDocs.Web.View do
   defp brand_suffix(docset) do
     case docset.title do
       nil -> ""
-      t -> ~s(<span class="kd-brand-set">/ #{esc(t)}</span>)
+      t -> ~s(<span class="kd-brand-set" data-pc-fit="hide" data-pc-fit-priority="15">/ #{esc(t)}</span>)
     end
   end
 
@@ -757,7 +804,7 @@ defmodule KeenDocs.Web.View do
     case settings(docset)["header_links"] do
       links when is_list(links) ->
         Enum.map_join(links, "", fn l ->
-          ~s(<a class="kd-top-link" href="#{esc(l["url"])}" target="_blank" rel="noopener">#{esc(l["label"])}</a>)
+          ~s(<a class="kd-top-link" href="#{esc(l["url"])}" target="_blank" rel="noopener" data-pc-fit="hide" data-pc-fit-priority="10">#{esc(l["label"])}</a>)
         end)
 
       _ ->
@@ -888,9 +935,15 @@ defmodule KeenDocs.Web.View do
     .kd-brand-label{display:flex;flex-direction:column;justify-content:center;white-space:nowrap;margin-left:1rem;padding-left:1.1rem;border-left:2px solid var(--pc-brand-divider,var(--pc-border-color,rgba(0,0,0,.18)));font-family:var(--kd-heading-font,inherit);font-weight:800;font-size:var(--pc-brand-label-size,1.2rem);letter-spacing:.12em;line-height:1.18;text-transform:uppercase;color:var(--pc-navbar-text,#0f172a)}
     .kd-brand-set{display:block;font-weight:600;font-size:var(--pc-brand-set-size,1rem);letter-spacing:.14em;text-transform:uppercase;color:var(--pc-navbar-text-secondary,#64748b)}
     .pc-navbar__burger{display:none} @media(max-width:768px){.pc-navbar__burger{display:flex}}
-    /* Top nav + search now use pure-css's OWN shell components (pc-navmenu > ul > li > a with
-       pc-navmenu__dropdown; pc-navbar-search). The harness only adds the dropdown caret and bends
-       the search trigger to carry a real submittable input where its placeholder span would sit. */
+    /* The top nav is pure-css's own shell component (pc-navmenu > ul > li > a with
+       pc-navmenu__dropdown); the harness only adds the dropdown caret.
+       The SEARCH is not. Despite the name, `.pc-navbar-search` carries NO styling in pure-css —
+       the foundation references it only from `.pc-navbar__center:has()` and fit.js. Its box chrome
+       lives in pure-admin core (_command-palette.scss), which keen-docs deliberately does not
+       depend on. So the chrome below is ours, and it is deliberately modelled on the twin that
+       pure-css DOES own, `.pc-sidebar__search` — same height, same tokens, same border radius — so
+       the header box and the sidebar box the fit engine swaps it for read as one component.
+       If pure-css ever adopts a navbar-search twin, delete this block and inherit it. */
     /* dropdown caret drawn as a pseudo-element (NOT text) so fit.js's labelOf() doesn't
        copy it into the rebuilt sidebar label — otherwise the folded item shows our caret AND the
        sidebar toggle's own chevron (double marker). Painted as a --base-icon-caret-down mask
@@ -903,28 +956,30 @@ defmodule KeenDocs.Web.View do
        the native nav links so the whole bar reads consistently. */
     .kd-top-link{color:var(--pc-navbar-text-secondary,#475569);font-size:1.44rem;padding:0.64rem 1.04rem;border-radius:6px;white-space:nowrap}
     .kd-top-link:hover{background:var(--pc-accent-hover,#eef2ff);color:var(--pc-accent,#2563eb);text-decoration:none}
-    /* Reserve the search's min-width on the CENTER FLEX ITEM, not just the input. Flexbox only honours
-       a flex item's OWN min-width when distributing space; a min-width on the search (center's child)
-       lets center grow to a sliver and the search overflows it onto start/end. Putting 18rem on center
-       forces flex to shrink `start` to make room, which shrinks the nav's slot — so fit.js
-       finally sees the deficit and folds items into the sidebar (search wins space, nav yields). Below
-       the ≤560 hide, center is display:none so this floor never causes overlap. */
-    .pc-navbar__center:has(.kd-search){min-width:18rem}
-    .pc-navbar-search.kd-search{width:100%;min-width:0;max-width:41.6rem;margin:0 auto;cursor:text}
+    /* The centre flex item's 18rem floor (so the search can't be squeezed to a sliver) and the
+       shrinkable `start` that lets fit.js see a deficit are both pure-css's own rules now
+       (.pc-navbar__center:has(.pc-navbar-search) / .pc-navbar__start:has(.pc-navmenu[data-pc-fit-nav])).
+       We add only the search's own width behaviour. */
+    .pc-navbar-search.kd-search{display:flex;flex-wrap:nowrap;align-items:center;gap:1.2rem;width:100%;min-width:0;max-width:41.6rem;margin:0 auto;height:3.5rem;padding:0 1.6rem 0 0.8rem;cursor:text;background:var(--base-input-bg,#fff);border:1px solid var(--pc-border-color,#cbd5e1);border-radius:var(--pc-border-radius,6px);color:var(--pc-text-color-2,#64748b)}
+    .pc-navbar-search.kd-search:focus-within{border-color:var(--pc-accent,#2563eb)}
+    .pc-navbar-search__icon{width:1.8rem;min-width:1.8rem;height:1.8rem;flex-shrink:0}
+    .pc-navbar-search__shortcut{flex-shrink:0;display:flex;align-items:center}
+    .pc-navbar-search__shortcut kbd{display:inline-block;min-width:1.8rem;padding:0.2rem 0.5rem;border:1px solid var(--pc-border-color,#cbd5e1);border-radius:4px;background:var(--base-subtle-bg,#f1f5f9);font:inherit;font-size:1.1rem;line-height:1.4;text-align:center;color:var(--pc-text-color-2,#64748b)}
     .kd-cta{text-decoration:none;white-space:nowrap}
     .pc-navbar-search__input{flex:1;min-width:0;border:0;background:transparent;font:inherit;font-size:1.4rem;color:var(--pc-text-color-1,#1a2233);outline:none}
     .pc-navbar-search__input::placeholder{color:var(--pc-text-color-2,#64748b)}
     .kd-form button{padding:0.64rem 1.28rem;border-radius:6px;border:0;background:var(--pc-accent,#2563eb);color:#fff;cursor:pointer}
-    /* Responsive shedding of the NON-nav on-bar controls (fit.js owns the top-nav itself,
-       folding it into the sidebar). Order is the point: utility links → CTA label → search + suffix. */
-    @media(max-width:1200px){.kd-top-link{display:none}}
-    /* The stacked brand wordmark is ~190px wide and won't shrink (nowrap); below tablet it stops the
-       the fit engine from freeing enough room (start can't shrink past brand+items, so it overflows
-       onto the centred search instead of folding more items). Shed the text label to the logo alone so
-       the collapse — and the search — get their space back. */
-    @media(max-width:1150px){.kd-brand-label{display:none}}
-    @media(max-width:768px){.kd-cta__label{display:none}}
-    @media(max-width:560px){.pc-navbar__center{display:none}.kd-brand-set{display:none}}
+    /* Shedding the NON-nav on-bar controls is fit.js's job, declared as data-pc-fit on the slots
+       themselves (see the navbar builders above). It measures the REAL row, so the ladder reacts to
+       what is actually in the bar — a doc_set with four header_links degrades sooner than one with
+       none, which a viewport media query can never know. Degrade order, lowest first:
+         10 .kd-top-link (per-doc_set links)   15 .kd-brand-set ("/ web-multiselect")
+         20 Resolve link                       25 .kd-brand-label (wordmark → logo alone)
+         30 .kd-cta__label                     40 .kd-cta (whole button)
+         45 search /-hint                      50 the search itself
+       .kd-mode and the profile button carry data-pc-fit-ignore — they must stay reachable at every
+       width. The top-nav folds into the sidebar separately, via data-pc-fit-nav (fit coordinates
+       both passes in-engine). Do not reintroduce a max-width media query for any of these. */
     .kd-mode{background:transparent;color:var(--pc-navbar-text,#334155);border:1px solid var(--pc-border-color,#cbd5e1);border-radius:6px;padding:0.48rem 0.88rem;font-size:1.6rem;line-height:1;cursor:pointer}
     .kd-mode:hover{background:var(--pc-accent-hover,#eef2f7)}
     .pc-navbar__profile-btn{display:inline-flex;align-items:center;gap:.8rem;background:transparent;border:1px solid var(--pc-border-color,#cbd5e1);color:var(--pc-navbar-text,#334155);border-radius:6px;padding:.5rem 1rem;cursor:pointer;font:inherit;font-size:1.44rem}
@@ -982,7 +1037,11 @@ defmodule KeenDocs.Web.View do
     .kd-nav-overflow-host:not(:has(li)){display:none}
     /* space below the folded-in "Browse" block so it isn't crammed against the version pill */
     .kd-nav-overflow-host:has(li){margin-bottom:1.6rem}
-    .kd-sidebar:not(:has(.pc-sidebar__item)):not(:has(.pc-sidebar__section)){display:none}
+    /* The aside self-hides when it holds no real content — but a sidebar search that fit.js has
+       just revealed IS content, and on a sidebar-less page (the hub) it would otherwise be the only
+       thing there and vanish with its host. `:not([hidden])` is the whole point: the always-rendered
+       hidden copy must NOT pin the aside open. */
+    .kd-sidebar:not(:has(.pc-sidebar__item)):not(:has(.pc-sidebar__section)):not(:has(.pc-sidebar__search:not([hidden]))){display:none}
     /* ---- footer link colours (structure/look from pure-css) ---- */
     .pc-layout__footer a{color:var(--base-accent-color,#2563eb)} .kd-social{margin-inline-end:0.96rem}
     /* ---- rendered content ---- */

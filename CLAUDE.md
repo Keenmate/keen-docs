@@ -169,7 +169,24 @@ concrete set of keen-docs-owned components to justify it.
   (sidebar → overlay); the second is *what kind of machine this is* (a narrowed desktop window is
   still `desktop`). "Should this be a fullscreen sheet?" is a `device` question.
 - **Header items shed by declared priority, not media queries** — give the slot `data-pc-fit="hide"`
-  + `data-pc-fit-priority`; the fit engine measures the real row.
+  + `data-pc-fit-priority`; the fit engine measures the real row. The keen-docs ladder is declared on
+  the slots in `View` (10 header_links → 15 brand-set → 20 Resolve → 25 brand-label → 30 cta-label →
+  40 cta → 45 search `/`-hint → 50 search); `.kd-mode` and the profile button carry
+  `data-pc-fit-ignore`. `pc-navbar__end` is armed with `data-pc-fit-auto`, so **any new child that
+  forgets a priority drops first** — rank it or pin it.
+- **The header search relocates, it does not disappear.** It is a `data-pc-fit-managed` relocate slot:
+  fit decides and hides the bar copy but moves no DOM, and `priv/web/keendocs/navbar-search.js`
+  reveals the sidebar twin (`.pc-sidebar__search--input`) on the `pc:fit-relocate` event. Two copies,
+  one visible — that is what lets each end use its own native component.
+- **`.pc-navbar-search` is NOT a pure-css component** despite the name — pure-css references it only
+  from a `:has()` rule and fit.js; the real chrome lives in pure-admin core, which keen-docs does not
+  depend on. Its box in `harness_css/0` is therefore legitimately keen-docs' own, modelled on the
+  `.pc-sidebar__search` twin pure-css *does* own. See `docs/pure-css-feedback.md`.
+- **How the top nav folds is a theme decision** — `header.navCollapse` in the render contract:
+  `"menu"` (default, a "More ▾" dropdown that stays in the bar), `"sidebar"` (real `.pc-sidebar__*`
+  items under "Browse" in `#kd-nav-overflow`), or `"off"`. Both destinations are always declared, so
+  switching costs one key. Per-item collapse priority is **data**, inverted from the DB's
+  `sort_order` — not DOM order.
 - **Script order matters.** The `pure-css/*.js` tags come first; keen-docs' inline `layout_js` and
   `settings-panel.js` follow, so `window.pureCss` is installed before they run. The one script that
   must precede everything is the pre-paint `pref_init_js` in `<head>` — it beats the first paint, so

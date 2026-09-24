@@ -52,6 +52,13 @@ defmodule KeenDocs.Themes do
     #              (style → a kd-btn--<style> variant; default "primary")
     "header" => %{
       "nav" => "hub",
+      # How the top nav yields when the header narrows (fit.js's nav modes):
+      #   "menu"    — fold into a generated "More ▾" dropdown that stays in the bar (default)
+      #   "sidebar" — fold into the sidebar as real .pc-sidebar__* items under a "Browse" section
+      #   "off"     — never fold (items just overflow)
+      # "menu" keeps the nav reachable in one click at every width and works on sidebar-less pages;
+      # "sidebar" suits a theme whose sidebar is always present and is the better home for deep trees.
+      "navCollapse" => "menu",
       "links" => "show",
       "resolve" => true,
       "modeToggle" => true,
