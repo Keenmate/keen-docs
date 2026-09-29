@@ -232,8 +232,7 @@ an absent-minded `git add config/` cannot leak credentials.
 
 ## Conventions
 
-- **Elixir 1.20 / OTP 29** (installed via Homebrew; `mix.exs` still declares `~> 1.15`). Idiomatic
-  Elixir; small focused modules; pattern-match over conditionals.
+- **Elixir 1.20 / OTP 29** (installed via Homebrew; `mix.exs` still declares `~> 1.15`).
 - **Markdown engine**: MDEx (comrak Rust NIF, precompiled) + **lumis** for highlighting. Highlighting is
   opt-in and the engine isn't bundled — `{:lumis, "~> 0.1"}` + `config :mdex_native, syntax_highlighter: :lumis`.
 - **Server-side rendering only** for content/highlighting — no client-side re-highlighting, no FOUC hacks
@@ -250,9 +249,9 @@ an absent-minded `git add config/` cannot leak credentials.
 The architecture of record lives in [`DESIGN.md`](./DESIGN.md) — update it when decisions change.
 Cross-session context that is *not* derivable from the repo (toolchain quirks, authoring-style
 preferences) lives in the memory dir indexed by
-`~/.claude/projects/C--Git-KM-keen-docs/memory/MEMORY.md`.
+`~/.claude/projects/-Users-ondrejvalenta-Documents-GitHub-keen-docs/memory/MEMORY.md`.
 
-## Related repos (siblings under C:\Git\KM)
+## Related repos (siblings of this repo)
 
 `../keen-markdown` (**the extracted rendering engine — the core lives there now**) · `../svelte-docs`
 (predecessor) · `../keen-phoenix-svelte` (island mounter) · `../pure-admin-cli` (CLI to mirror) ·
