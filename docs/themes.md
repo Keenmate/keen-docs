@@ -9,7 +9,14 @@
 > now keyed on a plain contract name in `keendocs.json`. Read the sections below as the render-layer plan;
 > ignore the CSS-bundle install/lock/overlay plumbing. See CHANGELOG (2026-08-30) + `../DESIGN.md §5`.
 
-Status: **render contract implemented; CSS theme bundles removed (pure-css-only).** This extends
+> ✅ **2026-09-29 — theme CSS is back, as token files.** A theme is now a `../keen-docs-themes`
+> package (`theme.json` + `dist/<id>.css` + optional `assets/`), installed the pure-admin way:
+> `keendocs.json` declares, the gitignored `.keendocs.json` points a theme at a sibling `path:`,
+> `make themes-install` snapshots into `themes/` + `keendocs.lock.json`. The render contract moved
+> from inline `keendocs.json` blocks into each theme's own `theme.json` `keendocs` block. See
+> `KeenDocs.Themes` and CHANGELOG (2026-09-29).
+
+Status: **render contract implemented; theme CSS delivered as token files over pure-css.** This extends
 [`../DESIGN.md`](../DESIGN.md); update both when decisions change.
 
 ## The idea in one breath

@@ -6,6 +6,115 @@ everything lives under Unreleased until the first tagged version.
 
 ## [Unreleased]
 
+### Added — browser e2e suite (Playwright, 2026-11-28)
+
+- **`e2e/`** — 25 specs over the real harness (`/web-multiselect`, seeded DB): pure-css script order
+  and runtime, the mobile drawer (open / Esc / scrim / toggle / breakpoint close, scroll lock, focus
+  return), the More menu (placement, Esc, outside click), fit shedding, search relocation, and the
+  settings / profile panels. Every test also fails on a page error, console error or a 4xx/5xx script
+  or stylesheet. pure-css' own behaviour stays covered by `../pure-css/e2e`.
+- `package.json` (test runner only) + `playwright.config.ts`; `make e2e-install` / `e2e` / `e2e-ui`.
+  Reuses a server on :4000, else starts `mix run --no-halt`. `E2E_CHANNEL=chrome` runs on the system
+  Chrome.
+
+### Changed — settings and profile panels are pureCss.overlay layers
+
+- **Esc now closes the settings and profile panels** (it didn't before), and both get
+  `aria-expanded` and focus return from the overlay stack. Settings is non-modal (no scroll lock);
+  profile is modal (shared scroll lock + Tab trap).
+- **Profile panel JS moved out of View's inline script** into `priv/web/keendocs/profile-panel.js`;
+  the `kd-scroll-lock` class is gone (the shared pure-css lock replaces it).
+- **The settings gear tab hides** while the mobile drawer or the profile panel is open (it floated over
+  their scrims at z-index 9000).
+
+### Changed — re-vendored @keenmate/pure-css 2.0.0-rc05 (local build, 2026-11-28)
+
+- **Vendored from `../pure-css` 2.0.0-rc05** (mirrors base-css-variables 2.1.0, synced with
+  web-components-core rc26): overlay stack, `pureCss.menus`, `viewport.breakpoint`, iOS-safe scroll
+  lock shared with the web components, `[hidden]` always hides, blue-500 default primary.
+- **New vendored JS:** `floating-ui.min.js` (+ LICENSE, flattened from pure-css' `src/js/vendor/`),
+  `position.js`, `sidebar-drawer.js`; `make vendor-css` / `vendor-css-npm` copy them, `View` loads
+  them in pure-css' order.
+- **Mobile sidebar is pure-css' `sidebarDrawer`.** `kdToggleSidebar()` now just calls it; the
+  hand-rolled `viewport:resize` normalizer and bare-body click listener are gone (the drawer adds
+  scroll-lock, Esc, `aria-expanded` and focus return).
+- `--pc-mobile-breakpoint` references → `--pc-breakpoint-mobile` (deprecated upstream in rc05).
+
+### Added — reader theme picker in the settings panel (2026-10-05)
+
+The settings panel gets a **Theme** select, like keen-pure-admin's — but server-resolved.
+
+- **Options** are server-rendered from the installed themes' `theme.json` names (no manifests
+  endpoint): *Site default (<the site's theme>)*, *Baseline*, then each theme. Omitted when no theme
+  is installed.
+- **Storage is a `kd-theme` cookie + reload**, not a client-side `<link>` swap: a keen-docs theme
+  also carries a render contract (TOC rail, header composition) and may lock the mode, which only a
+  server render can apply consistently. *Site default* deletes the cookie; *Reset to defaults* clears
+  it too.
+- **Resolution** (`Themes.resolve/2`): reader `"none"` → baseline; reader `<id>` → that theme if
+  declared and resolvable, else ignored; otherwise the doc set's / config's theme.
+  `Themes.reader_override?/1` drops the doc set's `accent`/`vars` micro-override when the reader
+  chose, so a picked theme renders as designed. `Themes.choices/0` feeds the select.
+- **Router**: a `put_reader_theme` plug reads the cookie into `conn.assigns`; every page now goes
+  through `page/4`, which passes it to `View.layout/3` as `:reader_theme` (explicit, request-scoped)
+  and sets `vary: cookie`. `View.sidebar_html` takes it too (the version control reads the render
+  contract).
+- Verified in Chrome (Playwright): pick → cookie → reload → themed, persists across pages,
+  Baseline / Site default / Reset all behave, no page errors. 5 new tests (46 total).
+
+### Changed — vendored @keenmate/pure-css 1.0.6 → 1.2.0 (local build) (2026-10-05)
+
+Re-vendored from the `../pure-css` working copy with `make vendor-css` — 1.2.0 is not on npm yet
+(latest published is 1.1.1), so `PURE_CSS_VERSION` (the `vendor-css-npm` pin) stays at 1.0.6 until it
+ships; bump it then and re-vendor from the registry.
+
+- **1.2.0 — palette + neutral-text utilities** now come with the bundle: `.bg-color-N`,
+  `.border-color-N`, `.text-on-color-N`, `.surface-color-N` (slots 1–9, beside the existing
+  `.text-color-N`) and `.text-body` / `.text-secondary` / `.text-caption` / `.text-lead`; plus the
+  `--base-checkbox-scale` token. All `!important`. No keen-docs, keen-markdown, seed-content or
+  cobalt2 class collides with them (checked).
+- **1.1.x** — instant (non-animated) sidebar hover, the icon hover affordance, and the published
+  theme `$base-*` override fix that `../keen-docs-themes` depended on. cobalt2 rebuilds byte-identical.
+- Verified: tests green; hub, web-multiselect and the cobalt2-themed backend-guidelines page render
+  unchanged.
+
+### Added — installed themes, the pure-admin way (2026-09-29)
+
+Themes from `../keen-docs-themes` are now actually loaded. Until now that repo's `cobalt2` built a
+token file nobody linked, and `keendocs.json` held render-contract blocks for a "theme" (`nato`) with
+no colours at all.
+
+- **Declaration mirrors `pureadmin.json`.** `keendocs.json` (checked in) declares `themesDir` + the
+  themes; a gitignored `.keendocs.json` deep-merges on top per machine. An entry of `{}` resolves to
+  the snapshot at `themes/<id>`; `{"path": …}` (or a bare string) serves a package in place — the
+  local override points `cobalt2` at `../keen-docs-themes/cobalt2`. Only declared ids resolve.
+- **One `theme.json`, both halves.** `KeenDocs.Themes.render_block/1` now reads the theme's own
+  `keendocs` block instead of an inline block in `keendocs.json`; `css_href/1` links its
+  `dist/<id>.css`. Either half may be missing (layout-only or colour-only themes). The `nato`
+  render-only entry is gone.
+- **Serving.** `/themes/:id/dist/:file` and `/themes/:id/assets/*` (so a `../assets/…` url() inside
+  the CSS resolves), traversal-guarded by `Themes.file/3`.
+- **Cascade.** `pure-css.css` → theme CSS → inline (built-in dark palette, per-doc_set
+  `accent`/`vars`, kd-* layers). A theme that ships CSS owns its modes, so the built-in
+  `html.pc-mode-dark` palette — which would out-specify the theme's `:root` — is skipped for it.
+- **`make themes-install`** snapshots every `path:` theme into `themes/` and writes
+  `keendocs.lock.json` — the stand-in for `keendocs themes install` (no registry yet).
+- **Single-mode themes lock the colour mode.** `Themes.modes/1` reads the default colour variant's
+  `modes` from `theme.json`; `mode_lock/1` is `"dark"`/`"light"` when there's exactly one. A locked
+  page stamps `class="pc-mode-dark" data-kd-mode-lock="dark"` on `<html>` server-side, drops the
+  header toggle and the settings panel's Appearance section, and `pref_init_js` /
+  `settings-panel.js` leave the class alone. cobalt2 (dark-only) no longer shows a dead toggle.
+- **Seed.** `backend-guidelines` now runs on cobalt2 (keen-docs-database `999_examples.sql`); the hub
+  and web-multiselect stay on the baseline.
+- **Fixed: the right-rail TOC dropped under the content.** `content_region/3` put the page's several
+  top-level blocks straight into the two-column grid, so they auto-placed into the rail column and
+  pushed the TOC onto a new row. The body is now one grid cell (`.kd-main-cols__body`). Latent since
+  the render contract landed — no active theme had turned the rail on until now.
+- Tests: `test/keen_docs/themes_test.exs` (resolution, local override, undeclared ids, traversal,
+  layout-only themes, install, mode lock). Themeless pages were diffed byte-for-byte against the
+  previous commit on the seeded DB: the only changes are the `pref_init_js` lock guard and the
+  `.kd-main-cols__body` rule.
+
 ### Changed — the navbar degrades by declared priority, not by media queries (2026-09-24)
 
 The header was cramped: the search field squeezed to a sliver, its `/` hint wrapping to a second

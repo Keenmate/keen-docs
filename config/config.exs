@@ -25,13 +25,13 @@ config :keen_markdown,
   # default BEM `km-*`. See `KeenDocs.Markup`.
   profile: KeenDocs.Markup
 
-# The presentation THEME — now a NAMED render CONTRACT (keen-docs-native layout config:
-# hero / breadcrumbs / TOC placement / region toggles / navbar composition), NOT a CSS bundle.
-# keen-docs styles the pc-* app shell + its own kd-* components itself on @keenmate/pure-css (no
-# pure-admin dependency). Resolution mirrors the profile pattern: this ONE global default, overridable
-# per doc_set via `settings["theme"]["id"]` (the same settings.theme map also carries a per-doc_set
-# accent/vars micro-override). The id selects a `themes.<id>.keendocs` block in keendocs.json;
-# nil / "none" / an unknown id → the baseline render contract. See `KeenDocs.Themes`.
+# The presentation THEME — an installed package from ../keen-docs-themes (declared in keendocs.json,
+# per-machine `path:` overrides in the gitignored .keendocs.json — pure-admin's pureadmin.json model).
+# Its theme.json carries both halves: dist/<id>.css (--base-*/--pc-* tokens linked after pure-css)
+# and a `keendocs` render-contract block (hero / TOC / regions / navbar composition). This ONE global
+# default is overridable per doc_set via `settings["theme"]["id"]` (the same settings.theme map also
+# carries a per-doc_set accent/vars micro-override). nil / "none" / an undeclared or unresolvable id →
+# the pure-css baseline + default render contract. See `KeenDocs.Themes`.
 config :keen_docs, :theme, "none"
 
 # keen-phoenix-svelte islands mounted by `:::app`. `base_path` mirrors

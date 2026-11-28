@@ -183,7 +183,6 @@
 .kd-tabs__panel--active { display:block; }
 
 /* ---- body scroll lock (while a panel is open) ---- */
-.kd-scroll-lock { overflow:hidden; }
 
 /* ---- settings panel (right-edge offcanvas, gear tab) ---- */
 .kd-settings-panel { position:fixed; top:0; right:0; height:100vh; width:32rem; max-width:90vw;
@@ -191,6 +190,10 @@
   background:var(--base-main-bg,#fff); border-left:1px solid var(--base-border-color,#e5e9f0);
   box-shadow:-4px 0 24px rgba(0,0,0,.12); }
 .kd-settings-panel--open { transform:translateX(0); }
+/* The gear tab sits at z-index 9000, above the mobile sidebar drawer's scrim and the profile panel's
+ * scrim; hide it while either is open so it doesn't float over the dimmed page. */
+body.sidebar-visible .kd-settings-panel:not(.kd-settings-panel--open) .kd-settings-panel__toggle,
+body:has(.kd-profile-panel--open) .kd-settings-panel__toggle { visibility:hidden; }
 .kd-settings-panel__toggle { position:absolute; top:12rem; right:100%; width:3.6rem; height:3.6rem;
   display:flex; align-items:center; justify-content:center; font-size:1.8rem; cursor:pointer;
   background:var(--base-main-bg,#fff); color:var(--base-text-color-1,#334155);

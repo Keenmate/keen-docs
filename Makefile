@@ -1,4 +1,4 @@
-.PHONY: help deps dev iex kill-port db-gen demo poc test clean vendor-css vendor-css-npm
+.PHONY: help deps dev iex kill-port db-gen demo poc test clean vendor-css vendor-css-npm themes-install e2e e2e-install e2e-ui
 
 # Pick the right db-gen binary for the platform. Upstream ships Windows + linux/amd64 ONLY —
 # there is no darwin build, so on a Mac the linux binary is run through an amd64 container
@@ -35,7 +35,11 @@ help:
 	@echo "  db-gen     Regenerate the DB wrappers from the live keen_docs DB"
 	@echo "  vendor-css Re-vendor @keenmate/pure-css CSS+JS from the local ../pure-css build (latest)"
 	@echo "  vendor-css-npm  Re-vendor from the pinned npm release @$(PURE_CSS_VERSION)"
+	@echo "  themes-install  Snapshot the keendocs.json themes into themes/ (+ keendocs.lock.json)"
 	@echo "  test       Run the test suite"
+	@echo "  e2e-install  One-time: npm deps + Playwright chromium for the e2e suite"
+	@echo "  e2e        Run the browser e2e suite (needs Postgres; starts the harness if it isn't running)"
+	@echo "  e2e-ui     Run the e2e suite in the Playwright UI"
 	@echo "  clean      Remove build artifacts"
 
 # Fetch dependencies
@@ -103,7 +107,12 @@ poc:
 # <style> (FOUC-free); pure-css.css is the full bundle (vars + reboot + scrollbars + grid + utilities
 # + app shell) linked from the page. JS: the dependency-free runtime that drives the shell.
 PURE_CSS_FILES := base reboot scrollbars pure-css
-PURE_CSS_JS := pure-css fit navbar-dropdown sidebar-resize
+# rc05: position.js (Floating UI anchoring for the fit flyout / More menu) and sidebar-drawer.js (the
+# mobile drawer as an overlay layer — replaces keen-docs' old hand-rolled burger toggle). position.js
+# needs Floating UI, which pure-css vendors under src/js/vendor/; it is flattened here (PURE_CSS_JS_VENDOR)
+# because the /vendor/pure-css/:file route serves one path segment.
+PURE_CSS_JS := pure-css position fit navbar-dropdown sidebar-resize sidebar-drawer
+PURE_CSS_JS_VENDOR := floating-ui.min
 # Local pure-css working copy (sibling repo) — the source while co-developing both.
 PURE_CSS_DIR := ../pure-css
 
@@ -116,7 +125,9 @@ vendor-css:
 	@dest="$$PWD/priv/web/vendor/pure-css"; src="$(PURE_CSS_DIR)"; \
 	for f in $(PURE_CSS_FILES); do cp "$$src/dist/css/$$f.css" "$$dest/$$f.css"; done; \
 	for j in $(PURE_CSS_JS); do cp "$$src/src/js/$$j.js" "$$dest/$$j.js"; done; \
-	echo "Vendored CSS[$(PURE_CSS_FILES)] + JS[$(PURE_CSS_JS)] -> priv/web/vendor/pure-css (rebuild to re-inline base.css)"
+	for v in $(PURE_CSS_JS_VENDOR); do cp "$$src/src/js/vendor/$$v.js" "$$dest/$$v.js"; done; \
+	cp "$$src/src/js/vendor/floating-ui.LICENSE" "$$dest/floating-ui.LICENSE"; \
+	echo "Vendored CSS[$(PURE_CSS_FILES)] + JS[$(PURE_CSS_JS) $(PURE_CSS_JS_VENDOR)] -> priv/web/vendor/pure-css (rebuild to re-inline base.css)"
 
 # Re-vendor from the PINNED published npm release (registry as single source of truth). `npm pack`
 # needs no package.json; it downloads + extracts the tarball into a temp dir.
@@ -126,11 +137,31 @@ vendor-css-npm:
 	( cd "$$tmp" && npm pack @keenmate/pure-css@$(PURE_CSS_VERSION) >/dev/null && tar -xzf *.tgz ); \
 	for f in $(PURE_CSS_FILES); do [ -f "$$tmp/package/dist/css/$$f.css" ] && cp "$$tmp/package/dist/css/$$f.css" "$$dest/$$f.css" || echo "  (skip $$f.css — not in $(PURE_CSS_VERSION))"; done; \
 	for j in $(PURE_CSS_JS); do [ -f "$$tmp/package/src/js/$$j.js" ] && cp "$$tmp/package/src/js/$$j.js" "$$dest/$$j.js" || echo "  (skip $$j.js — not in $(PURE_CSS_VERSION))"; done; \
+	for v in $(PURE_CSS_JS_VENDOR); do [ -f "$$tmp/package/src/js/vendor/$$v.js" ] && cp "$$tmp/package/src/js/vendor/$$v.js" "$$dest/$$v.js" || echo "  (skip $$v.js — not in $(PURE_CSS_VERSION))"; done; \
 	rm -rf "$$tmp"; \
 	echo "Vendored -> priv/web/vendor/pure-css (rebuild to re-inline base.css)"
 
+# Snapshot the declared themes (keendocs.json + the gitignored .keendocs.json) into themes/ and write
+# keendocs.lock.json — the stand-in for `keendocs themes install`, mirroring pure-admin's
+# `make themes-install`. Only themes that resolve to a `path:` are copied; there's no registry yet.
+themes-install:
+	mix run --no-start -e 'KeenDocs.Themes.install() |> Enum.each(fn {id, l} -> IO.puts("  #{id} #{l["version"]} <- #{l["source"]}") end)'
+
 test:
 	mix test
+
+# Browser e2e (Playwright, e2e/). Drives the real harness over the seeded DB, so Postgres must be up.
+# Reuses a server already on :4000, else starts `mix run --no-halt`. E2E_CHANNEL=chrome uses the
+# system Chrome instead of the downloaded chromium.
+e2e-install:
+	npm ci || npm install
+	npx playwright install chromium
+
+e2e:
+	npx playwright test
+
+e2e-ui:
+	npx playwright test --ui
 
 clean:
 	rm -rf build _build

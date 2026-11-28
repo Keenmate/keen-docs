@@ -21,9 +21,15 @@ defmodule KeenDocs.Web.View do
   """
   def layout(title, inner, opts \\ []) do
     docset = opts[:docset]
+    # The reader's theme choice (`kd-theme` cookie, passed in by the router) beats the doc set's.
+    reader = opts[:reader_theme]
     # The active theme's declarative render contract drives page assembly (page head, regions, TOC,
     # layout variant, fonts). Defaults reproduce the baseline, so a themeless page is unchanged.
-    rb = render_block(docset)
+    theme = theme_id(docset, reader)
+    # A single-mode theme (cobalt2 is dark-only) locks the colour mode: stamped server-side below,
+    # and the reader's mode controls (header toggle + settings Appearance) are dropped.
+    mode_lock = KeenDocs.Themes.mode_lock(theme)
+    rb = lock_mode_toggle(KeenDocs.Themes.render_block(theme), mode_lock)
     regions = rb["regions"] || %{}
 
     # Sidebar: present in opts AND not turned off by the theme.
@@ -48,9 +54,9 @@ defmodule KeenDocs.Web.View do
     # Content runs wider when the page ships no sidebar content of its own (the empty host self-hides).
     inner_mod = if sidebar in [nil, ""], do: " pc-layout__main__inner--wide", else: ""
 
-    # No static class on <html>: the colour mode (pc-mode-dark) is added at runtime by pref_init_js.
-    # (The old pure-admin `pa-color-*` theme-variant class went away with the theme bundles.)
-    html_class = ""
+    # The colour mode (pc-mode-dark) is normally added at runtime by pref_init_js. A mode-locked theme
+    # stamps it here instead, and `data-kd-mode-lock` tells pref_init_js / settings-panel.js to keep out.
+    html_class = html_mode_attrs(mode_lock)
 
     page_head = page_head_region(rb["pageHead"] || %{}, opts)
     content = content_region(inner, opts[:toc], rb["toc"] || %{})
@@ -64,7 +70,7 @@ defmodule KeenDocs.Web.View do
       <meta charset="utf-8" />
       <meta name="viewport" content="width=device-width, initial-scale=1" />
       <title>#{esc(title)} · keen-docs</title>
-      #{version_control_head(rb["versionControl"])}#{styles(docset)}#{font_head(rb["fonts"])}
+      #{version_control_head(rb["versionControl"])}#{styles(docset, theme, reader)}#{font_head(rb["fonts"])}
       <script>#{pref_init_js()}</script>
     #{docset_head(docset, opts[:canonical])}#{opts[:head] || ""}</head>
     <body class="pc-layout--sticky">
@@ -83,7 +89,7 @@ defmodule KeenDocs.Web.View do
           </div>
         </div>
       </nav>
-      #{profile_panel_html()}#{settings_panel_html()}
+      #{profile_panel_html()}#{settings_panel_html(mode_lock, theme_section_html(docset, reader))}
       <div class="pc-layout#{layout_mod}">
         <div class="pc-layout__inner">
           #{aside}<div class="pc-layout__content">
@@ -95,13 +101,17 @@ defmodule KeenDocs.Web.View do
           </div>
         </div>
     #{footer}  </div>
+      <script src="/vendor/pure-css/floating-ui.min.js"></script>
       <script src="/vendor/pure-css/pure-css.js"></script>
+      <script src="/vendor/pure-css/position.js"></script>
       <script src="/vendor/pure-css/fit.js"></script>
       <script src="/vendor/pure-css/navbar-dropdown.js"></script>
       <script src="/vendor/pure-css/sidebar-resize.js"></script>
+      <script src="/vendor/pure-css/sidebar-drawer.js"></script>
       <script>#{layout_js()}</script>
       <script src="/keendocs/navbar-search.js"></script>
       <script src="/keendocs/settings-panel.js"></script>
+      <script src="/keendocs/profile-panel.js"></script>
       <script>window.pureCss&&pureCss.components&&pureCss.components.initAll(document);</script>
     #{opts[:footer] || ""}</body>
     </html>
@@ -109,7 +119,15 @@ defmodule KeenDocs.Web.View do
   end
 
   # The per-request render contract from the active theme (falls back to baseline defaults).
-  defp render_block(docset), do: KeenDocs.Themes.render_block(theme_id(docset))
+  defp render_block(docset, reader), do: KeenDocs.Themes.render_block(theme_id(docset, reader))
+
+  # A mode-locked theme has nothing to toggle, whatever its render block says.
+  defp lock_mode_toggle(rb, nil), do: rb
+  defp lock_mode_toggle(rb, _lock), do: put_in(rb, ["header", "modeToggle"], false)
+
+  defp html_mode_attrs(nil), do: ""
+  defp html_mode_attrs("dark"), do: ~s( class="pc-mode-dark" data-kd-mode-lock="dark")
+  defp html_mode_attrs(lock), do: ~s( data-kd-mode-lock="#{lock}")
 
   # The header search box, gated by the theme's `regions.search` ("off" hides it; anything else
   # keeps the default centered position — moving it start/end is deferred).
@@ -230,7 +248,9 @@ defmodule KeenDocs.Web.View do
 
     case {show?, placement} do
       {true, "inline"} -> toc_html(toc, "kd-toc--inline") <> inner
-      {true, "right-rail"} -> ~s(<div class="kd-main-cols">#{inner}#{toc_html(toc, "kd-toc--rail")}</div>)
+      # The body is ONE grid cell: a page renders several top-level blocks, which would otherwise
+      # auto-place into the rail column and push the TOC onto a second row.
+      {true, "right-rail"} -> ~s(<div class="kd-main-cols"><div class="kd-main-cols__body">#{inner}</div>#{toc_html(toc, "kd-toc--rail")}</div>)
       _ -> inner
     end
   end
@@ -294,28 +314,17 @@ defmodule KeenDocs.Web.View do
 
   defp version_control_head(_), do: ""
 
-  # Progressive-enhancement JS over the pure-css navbar shell: the burger toggles a
-  # `body.sidebar-visible` overlay on mobile, and crossing the mobile breakpoint back to desktop
-  # normalizes that state (so an open mobile overlay never sticks when widened). Backdrop tap
-  # (click on the bare body) closes it.
-  #
-  # The resize signal comes from `pureCss.viewport` via the `viewport:resize` topic — pure-css owns
-  # the single throttled resize source, so this must never add a second `window.resize` listener.
-  # The breakpoint is read from `pureCss.config.mobileBreakpoint` (itself single-sourced from the
-  # `--pc-mobile-breakpoint` CSS var) rather than re-typed as a JS literal. This script is emitted
-  # AFTER pure-css.js so `window.pureCss` is already installed; the raw-listener branch is only a
-  # no-pure-css safety net (where there is no second listener to conflict with).
+  # Progressive-enhancement JS over the pure-css navbar shell. The burger drives pure-css'
+  # `sidebarDrawer` (rc05): the mobile drawer is a `pureCss.overlay` layer, so scroll-lock, Esc,
+  # scrim/outside-tap close, `aria-expanded` + focus return, and closing on a mobile-breakpoint
+  # crossing are all pure-css' — keen-docs no longer hand-rolls any of it (it used to: a
+  # `viewport:resize` normalizer + a bare-body click listener). This script is emitted AFTER
+  # pure-css.js / sidebar-drawer.js so the component is installed; the class toggle is only a
+  # no-pure-css safety net.
   defp layout_js do
-    "function kdToggleSidebar(){var b=document.body,x=document.querySelector('.burger-menu');" <>
-      "b.classList.toggle('sidebar-visible');if(x)x.classList.toggle('active');}" <>
-      "function kdSyncLayout(){var bp=(window.pureCss&&pureCss.config&&pureCss.config.mobileBreakpoint)||768;" <>
-      "if(window.innerWidth>bp){document.body.classList.remove('sidebar-visible');" <>
-      "var x=document.querySelector('.burger-menu');if(x)x.classList.remove('active');}}" <>
-      "if(window.pureCss&&pureCss.events)pureCss.events.on('viewport:resize',kdSyncLayout);" <>
-      "else window.addEventListener('resize',kdSyncLayout);" <>
-      "document.body.addEventListener('click',function(e){if(document.body.classList.contains('sidebar-visible')&&e.target===document.body)kdToggleSidebar();});" <>
-      version_control_js() <>
-      profile_js()
+    "function kdToggleSidebar(){var d=window.pureCss&&pureCss.components&&pureCss.components.sidebarDrawer;" <>
+      "if(d)return d.toggle();document.body.classList.toggle('sidebar-visible');}" <>
+      version_control_js()
   end
 
   # Navigate when the <web-multiselect> version switcher changes (single-select → selectedValues[0]
@@ -328,28 +337,6 @@ defmodule KeenDocs.Web.View do
       "if(v&&v!==location.pathname)location.href=v;});}"
   end
 
-  # Profile panel behaviour (keen-docs' own kd-* panel): the header button toggles `.kd-profile-panel--open`
-  # (a slide-in + scroll-lock), the overlay/close button and an outside click dismiss it, and the
-  # Profile/Favorites tabs swap `--active` on `[data-profile-tab]`/`[data-profile-panel]`.
-  defp profile_js do
-    "function kdToggleProfile(){var p=document.getElementById('profilePanel');if(!p)return;" <>
-      "var o=p.classList.toggle('kd-profile-panel--open');document.body.classList.toggle('kd-scroll-lock',o);}" <>
-      "function kdCloseProfile(){var p=document.getElementById('profilePanel');if(!p)return;" <>
-      "p.classList.remove('kd-profile-panel--open');document.body.classList.remove('kd-scroll-lock');}" <>
-      "document.addEventListener('click',function(e){var p=document.getElementById('profilePanel')," <>
-      "b=document.querySelector('.pc-navbar__profile-btn');if(p&&b&&p.classList.contains('kd-profile-panel--open')" <>
-      "&&!p.contains(e.target)&&!b.contains(e.target))kdCloseProfile();});" <>
-      "document.querySelectorAll('[data-profile-tab]').forEach(function(t){t.addEventListener('click',function(){" <>
-      "var id=t.dataset.profileTab;" <>
-      "document.querySelectorAll('[data-profile-tab]').forEach(function(x){x.classList.toggle('kd-tabs__item--active',x.dataset.profileTab===id);});" <>
-      "document.querySelectorAll('[data-profile-panel]').forEach(function(x){x.classList.toggle('kd-tabs__panel--active',x.dataset.profilePanel===id);});" <>
-      "});});" <>
-      "document.querySelectorAll('.kd-profile-panel__favorite-item').forEach(function(i){i.addEventListener('click',function(e){" <>
-      "if(e.target.closest('.kd-profile-panel__favorite-remove'))return;if(i.dataset.href)location.href=i.dataset.href;});});" <>
-      "document.querySelectorAll('.kd-profile-panel__favorite-remove').forEach(function(b){b.addEventListener('click',function(e){" <>
-      "e.stopPropagation();var li=b.closest('li');if(li)li.style.display='none';});});"
-  end
-
   @doc """
   Pre-rendered navigation sidebar: an optional version selector (carries the current slug
   across versions) above the nav tree from `get_doc_nav` (already in render order). Sections
@@ -358,7 +345,7 @@ defmodule KeenDocs.Web.View do
   shared page lands at `/set/slug` while a versioned page keeps its version segment.
   `active_slug` marks the current page. `variants` is the full `list_doc_variants` result.
   """
-  def sidebar_html(set, nav_rows, active_variant, active_slug, variants, docset \\ nil) do
+  def sidebar_html(set, nav_rows, active_variant, active_slug, variants, docset \\ nil, reader_theme \\ nil) do
     vmap = Map.new(variants, &{&1.code, &1.show_in_path})
     # Un-pinned (versioned) leaves render under the active version — but when you're on a
     # doc-set-wide page (a hidden variant), they fall back to the DEFAULT version, not this
@@ -366,7 +353,7 @@ defmodule KeenDocs.Web.View do
     base_variant =
       if Map.get(vmap, active_variant) == true, do: active_variant, else: default_version(variants)
 
-    selector = version_selector(set, variants, active_variant, active_slug, render_block(docset)["versionControl"])
+    selector = version_selector(set, variants, active_variant, active_slug, render_block(docset, reader_theme)["versionControl"])
 
     items =
       Enum.map_join(nav_rows, "", fn n ->
@@ -538,31 +525,41 @@ defmodule KeenDocs.Web.View do
   defp settings(%{settings: s}) when is_map(s), do: s
   defp settings(_), do: %{}
 
-  # ── page stylesheets (pure-css only) ────────────────────────────────────────
-  # keen-docs is a pure-css-ONLY consumer. The single foundation bundle (@keenmate/pure-css's
-  # `pure-css.css`: --base-*/--pc-* vars + reboot + scrollbars + grid + utilities + the pc-* app
-  # shell) is linked first as the BASELINE. keen-docs' own layers then inline AFTER it so they win:
-  # the dark-mode --base-* override (the bundle is light-only), the per-doc_set accent/vars override,
-  # keen-docs' own components (kd-*), the harness chrome-glue, and the rendered content (kd-*).
+  # ── page stylesheets (pure-css + the installed theme) ───────────────────────
+  # The cascade, lowest to highest:
+  #   1. pure-css.css — the foundation BASELINE (--base-*/--pc-* vars + reboot + grid + utilities +
+  #      the pc-* app shell).
+  #   2. the active theme's dist/<id>.css — a --base-*/--pc-* token file (KeenDocs.Themes). A theme
+  #      that ships CSS OWNS its modes, so keen-docs' built-in dark palette steps aside for it
+  #      (html.pc-mode-dark would otherwise out-specify the theme's :root in dark mode).
+  #   3. inline: the built-in dark palette (themeless pages only), the per-doc_set accent/vars
+  #      micro-override (fine-tunes whichever palette is active), then keen-docs' own kd-* layers,
+  #      which define only --kd-* aliases and never re-set --base-*.
   # (No-FOUC on mode is handled by pref_init_js, which sets pc-mode-dark on <html> pre-paint.)
-  defp styles(docset) do
+  # A reader who picked a theme gets it as designed: the doc set's accent/vars micro-override is
+  # the SITE's tuning and is dropped with the site's theme.
+  defp styles(docset, theme, reader) do
+    theme_href = KeenDocs.Themes.css_href(theme)
+    dark = if theme_href, do: "", else: dark_theme_css()
+    site_tuning = if KeenDocs.Themes.reader_override?(reader), do: "", else: theme_css(docset)
+
     pure_css_link() <>
-      ~s(  <style>#{dark_theme_css()}#{theme_css(docset)}#{component_css()}#{harness_css()}#{content_css()}</style>)
+      theme_link(theme_href) <>
+      ~s(  <style>#{dark}#{site_tuning}#{component_css()}#{harness_css()}#{content_css()}</style>)
   end
 
   defp pure_css_link, do: ~s(  <link rel="stylesheet" href="/vendor/pure-css/pure-css.css" />\n)
 
-  # The active render-contract "theme" for this doc_set — now a NAME only (the CSS theme bundles are
-  # gone with the pure-admin dependency). One global default (`config :keen_docs, :theme`), overridable
-  # per doc_set via `settings["theme"]["id"]`. Feeds `KeenDocs.Themes.render_block/1` (hero/toc/header
-  # composition from keendocs.json) and — via the same `settings["theme"]` map — the accent/vars
-  # micro-override (`theme_css/1`). "none"/nil/absent → the baseline render contract.
-  defp theme_id(docset) do
-    case get_in(settings(docset), ["theme", "id"]) || Application.get_env(:keen_docs, :theme) do
-      id when is_binary(id) and id != "none" -> id
-      _ -> nil
-    end
-  end
+  defp theme_link(nil), do: ""
+  defp theme_link(href), do: ~s(  <link rel="stylesheet" href="#{esc(href)}" />\n)
+
+  # The active theme for this request (KeenDocs.Themes.resolve/2): the reader's `kd-theme` choice,
+  # else the SITE's — one global default (`config :keen_docs, :theme`), overridable per doc_set via
+  # `settings["theme"]["id"]`. The same `settings["theme"]` map also carries the accent/vars
+  # micro-override (`theme_css/1`). nil → the pure-css baseline + default layout.
+  defp theme_id(docset, reader), do: KeenDocs.Themes.resolve(reader, site_theme(docset))
+
+  defp site_theme(docset), do: get_in(settings(docset), ["theme", "id"]) || Application.get_env(:keen_docs, :theme)
 
   # Dark mode: a --base-* override scoped to `html.pc-mode-dark`, inlined so the toggle
   # flips instantly with no flash. Read once at compile time (single source: dark-theme.css).
@@ -581,7 +578,7 @@ defmodule KeenDocs.Web.View do
   # states, which don't reflow the page, are restored there.
   defp pref_init_js do
     "(function(){try{var d=document.documentElement,m=localStorage.getItem('kd-mode');" <>
-      "if(m==='dark'||(!m&&matchMedia('(prefers-color-scheme:dark)').matches))d.classList.add('pc-mode-dark');" <>
+      "if(!d.hasAttribute('data-kd-mode-lock')&&(m==='dark'||(!m&&matchMedia('(prefers-color-scheme:dark)').matches)))d.classList.add('pc-mode-dark');" <>
       "var f=localStorage.getItem('kd-font-size');" <>
       "if(f&&f!=='default')d.classList.add('font-size-'+f);}catch(e){}})();"
   end
@@ -658,21 +655,14 @@ defmodule KeenDocs.Web.View do
   # keen-docs supports: appearance (light/dark/auto), font size, font family, and the sidebar
   # (docked/hidden + drag-to-resize). settings-panel.js wires the controls and persists to `kd-*`
   # localStorage; mode + font-size are also restored pre-paint by `pref_init_js`. No theme switcher —
-  # the theme is server-resolved per doc_set / config (see `styles/1`).
-  defp settings_panel_html do
+  # the theme is server-resolved per doc_set / config (see `styles/1`). A mode-locked theme drops the
+  # Appearance section — there is no choice to offer.
+  defp settings_panel_html(mode_lock, theme_section) do
     """
     <div class="kd-settings-panel" id="kdSettingsPanel">
       <button class="kd-settings-panel__toggle" id="kdSettingsToggle" type="button" title="Settings" aria-label="Settings"><span class="kd-icon kd-icon--settings" aria-hidden="true"></span></button>
       <div class="kd-settings-panel__content">
-        <h3 class="kd-settings-panel__title">Settings</h3>
-        <div class="kd-settings-panel__section">
-          <label class="kd-settings-panel__label" for="kdModeSelector">Appearance</label>
-          <select class="kd-settings-panel__select" id="kdModeSelector">
-            <option value="auto">Auto (system)</option>
-            <option value="light">Light</option>
-            <option value="dark">Dark</option>
-          </select>
-        </div>
+        <h3 class="kd-settings-panel__title">Settings</h3>#{theme_section}#{if mode_lock, do: "", else: appearance_section_html()}
         <div class="kd-settings-panel__section">
           <label class="kd-settings-panel__label" for="kdFontSizeSelector">Font size</label>
           <select class="kd-settings-panel__select" id="kdFontSizeSelector">
@@ -716,9 +706,60 @@ defmodule KeenDocs.Web.View do
     """
   end
 
-  # Per-doc_set theme: overrides `--base-*` from `settings.theme`, layered after the defaults so
-  # it wins. `accent` sets --base-accent-color and re-derives hover/active/light at runtime via
-  # color-mix (the SCSS build derives them, but a live override can't run Sass). `theme.vars` is
+  # The reader's theme picker. Options are server-rendered from the installed themes' theme.json
+  # names (no manifests endpoint). "" = follow the site (no cookie), "none" = the pure-css baseline.
+  # settings-panel.js writes the `kd-theme` cookie and reloads: a theme also carries a render
+  # contract and may lock the mode, so only a server render keeps colours and layout consistent.
+  # Leading newline, no trailing one: it continues the title line of the panel heredoc. Omitted
+  # entirely when no theme is installed — there would be nothing to choose.
+  defp theme_section_html(docset, reader) do
+    case KeenDocs.Themes.choices() do
+      [] ->
+        ""
+
+      choices ->
+        selected = if KeenDocs.Themes.reader_override?(reader), do: reader, else: ""
+        site_name = theme_name(KeenDocs.Themes.resolve(nil, site_theme(docset)), choices)
+
+        options =
+          [{"", "Site default (#{site_name})"}, {"none", "Baseline"} | choices]
+          |> Enum.map_join("", fn {v, label} ->
+            sel = if v == selected, do: " selected", else: ""
+            ~s(<option value="#{esc(v)}"#{sel}>#{esc(label)}</option>)
+          end)
+
+        "\n" <>
+          String.trim_trailing("""
+              <div class="kd-settings-panel__section">
+                <label class="kd-settings-panel__label" for="kdThemeSelector">Theme</label>
+                <select class="kd-settings-panel__select" id="kdThemeSelector">#{options}</select>
+              </div>
+          """)
+    end
+  end
+
+  defp theme_name(nil, _choices), do: "Baseline"
+  defp theme_name(id, choices), do: Enum.find_value(choices, id, fn {cid, name} -> if cid == id, do: name end)
+
+  # Leading newline, no trailing one: it continues the title line of the panel heredoc.
+  defp appearance_section_html do
+    "\n" <>
+      String.trim_trailing("""
+        <div class="kd-settings-panel__section">
+          <label class="kd-settings-panel__label" for="kdModeSelector">Appearance</label>
+          <select class="kd-settings-panel__select" id="kdModeSelector">
+            <option value="auto">Auto (system)</option>
+            <option value="light">Light</option>
+            <option value="dark">Dark</option>
+          </select>
+        </div>
+    """)
+  end
+
+  # Per-doc_set micro-override: `--base-*` from `settings.theme`, layered after the defaults AND the
+  # installed theme's stylesheet so it wins. `accent` sets --base-accent-color and re-derives
+  # hover/active/light at runtime via color-mix (the SCSS build derives them, but a live override
+  # can't run Sass). `theme.vars` is
   # an escape hatch: any `{"page-bg" => "#…"}` becomes `--base-page-bg: #…`. Because every
   # consumer — the chrome, the kd-* content, and embedded web/svelte components — reads the same
   # variables, this one block re-themes all of them, including a mounted <web-multiselect>.
@@ -998,7 +1039,7 @@ defmodule KeenDocs.Web.View do
     .kd-crumb a{color:var(--base-text-color-2,#64748b)} .kd-crumb a:hover{color:var(--base-accent-color,#2563eb)}
     h1{font-size:2.56rem;margin:0.32rem 0 1.6rem;font-family:var(--kd-heading-font,inherit)} h2{font-size:1.92rem;margin:2.72rem 0 0.96rem;font-family:var(--kd-heading-font,inherit)}
     /* ---- table of contents (theme-driven placement) ---- */
-    .kd-main-cols{display:grid;grid-template-columns:minmax(0,1fr) 24rem;gap:3.2rem;align-items:start}
+    .kd-main-cols{display:grid;grid-template-columns:minmax(0,1fr) 24rem;gap:3.2rem;align-items:start} .kd-main-cols__body{min-width:0}
     @media(max-width:1100px){.kd-main-cols{grid-template-columns:1fr}.kd-toc--rail{display:none}}
     .kd-toc__title{font-size:1.12rem;text-transform:uppercase;letter-spacing:.05em;color:var(--base-text-color-3,#94a3b8);font-weight:700;margin-bottom:0.64rem}
     .kd-toc ul{list-style:none;margin:0;padding:0}

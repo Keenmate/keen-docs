@@ -27,6 +27,7 @@ make dev                            # web test harness → http://localhost:4000
 make db-gen                         # regenerate KeenDocs.Database.* from the live keen_docs DB
 make demo                           # read-only visualizer over the seeded content
 mix test                            # keen-docs' own tests; run `mix test` in ../keen-markdown too
+make e2e                            # Playwright browser suite (e2e/) — needs Postgres; `make e2e-install` once
 ```
 
 ## Architecture in one breath

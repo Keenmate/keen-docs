@@ -43,3 +43,16 @@ keen_docs-*.tar
 # carry local DB credentials, path: deps and personal service registrations.
 config/.local.exs
 config/*.local.exs
+
+# Theme install state (mirrors pure-admin): .keendocs.json is the per-machine manifest override
+# (path: to a sibling ../keen-docs-themes checkout); themes/ + the lock are `make themes-install` output.
+/.keendocs.json
+/keendocs.lock.json
+/themes/
+
+# e2e (Playwright) — the package.json only carries the test runner.
+/node_modules/
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/

@@ -1,22 +1,33 @@
 defmodule KeenDocs.Themes do
   @moduledoc """
-  The per-doc_set **render contract** — keen-docs' declarative layout vocabulary.
+  The installed **themes** — keen-docs' copy of pure-admin's theme mechanism (`demo/server.js`).
 
-  keen-docs is a `@keenmate/pure-css`-only consumer: it styles the app shell (pc-*) and its own
-  chrome components (kd-*) itself, with **no pure-admin dependency and no CSS theme bundles**. What
-  survives here is the keen-docs-NATIVE render layer: a bounded, data-only vocabulary (hero band,
-  breadcrumbs, TOC placement, region toggles, navbar composition, fonts, brand, version control) that
-  `KeenDocs.Web.View` interprets when assembling a page. Themes never ship executable layout code
-  (deterministic / no-RCE invariant).
+  A theme is a package from `../keen-docs-themes`: a `theme.json` carrying BOTH halves —
+  the colour half (`dist/<id>.css`, a `--base-*`/`--pc-*` token file layered over the vendored
+  pure-css bundle) and the shape half (the `keendocs` block: the declarative render contract below).
+  Either half may be absent: a theme with no CSS is layout-only, one with no `keendocs` block renders
+  the baseline layout.
 
-  A doc_set selects a named contract via `settings["theme"]["id"]` (global default:
-  `config :keen_docs, :theme`); `render_block/1` merges the matching block from the `keendocs.json`
-  manifest over the baseline defaults. "theme id" is now just a NAME for a render contract — the old
-  pure-admin theme *stylesheets* (aurora/nato/…) are gone. Reads happen at request time from disk (no
-  global mutable state) — cheap and deterministic. See `docs/themes.md`.
+  Declaration mirrors `pureadmin.json` / `.pureadmin.json`:
+
+    * `keendocs.json` (checked in) — `themesDir` + the declared `themes`, each `{}` (→ the snapshot
+      at `themesDir/<id>`) or `{"path": "…"}`.
+    * `.keendocs.json` (gitignored) — per-machine overrides merged on top, typically
+      `{"themes": {"cobalt2": {"path": "../keen-docs-themes/cobalt2"}}}` to serve a sibling
+      checkout live while co-developing.
+
+  `install/0` (`make themes-install`) snapshots every theme that resolves to a `path` into
+  `themesDir/<id>` and writes `keendocs.lock.json` — the stand-in for `keendocs themes install`.
+
+  A doc_set selects a theme via `settings["theme"]["id"]` (global default: `config :keen_docs,
+  :theme`). Only DECLARED themes resolve (the id is a whitelist key, never a path). Reads happen at
+  request time from disk — no global mutable state, deterministic. See `docs/themes.md`.
   """
 
   @manifest "keendocs.json"
+  @local_manifest ".keendocs.json"
+  @lock "keendocs.lock.json"
+  @default_themes_dir "themes"
 
   # The declarative render contract (v1.0). These defaults reproduce keen-docs' baseline assembly
   # exactly, so a doc_set WITHOUT a `keendocs` block renders as it does today. A contract opts into
@@ -67,29 +78,210 @@ defmodule KeenDocs.Themes do
     }
   }
 
-  @doc "The baseline render contract defaults (a doc_set with no `keendocs` block)."
+  @doc "The baseline render contract defaults (no theme, or a theme with no `keendocs` block)."
   def render_defaults, do: @render_defaults
 
-  @doc "Decoded `keendocs.json` (manifest), or an empty map when absent/unreadable."
-  def manifest do
-    case File.read(Path.join(File.cwd!(), @manifest)) do
-      {:ok, json} -> Jason.decode!(json)
-      _ -> %{}
+  # ── declaration ─────────────────────────────────────────────────────────────
+
+  @doc """
+  The merged manifest: `keendocs.json` with `.keendocs.json` deep-merged on top (the local file
+  wins per key, like pure-admin's `{...standard.themes, ...local.themes}`). Empty map when neither
+  exists.
+  """
+  def manifest(root \\ File.cwd!()) do
+    deep_merge(read_json(Path.join(root, @manifest)) || %{}, read_json(Path.join(root, @local_manifest)) || %{})
+  end
+
+  @doc "Absolute path of the snapshot dir (`themesDir` in the manifest, default `themes`)."
+  def dir(root \\ File.cwd!()), do: Path.expand(manifest(root)["themesDir"] || @default_themes_dir, root)
+
+  @doc "The declared theme ids, sorted."
+  def declared(root \\ File.cwd!()) do
+    case manifest(root)["themes"] do
+      m when is_map(m) -> m |> Map.keys() |> Enum.filter(&valid_id?/1) |> Enum.sort()
+      _ -> []
     end
   end
 
   @doc """
-  The merged render contract for a named theme: the baseline defaults overlaid with the manifest's
-  per-theme `keendocs` block (`keendocs.json` → `themes.<id>.keendocs`). `nil` → the defaults verbatim.
-  Nested keys deep-merge, so a block that sets only `{"toc": {"placement": "right-rail"}}` keeps every
-  other default. Always a fully-populated map.
+  The absolute package directory of a declared theme, or `nil` when the id is undeclared or its
+  package has no `theme.json`. Resolution per pure-admin: a string entry or `{"path": …}` is a
+  path relative to the repo root; `{}` means the snapshot at `themesDir/<id>`.
   """
-  def render_block(nil), do: @render_defaults
-
-  def render_block(id) when is_binary(id) do
-    manifest_block = get_in(manifest(), ["themes", id, "keendocs"]) || %{}
-    deep_merge(@render_defaults, manifest_block)
+  def root(id, root \\ File.cwd!()) do
+    with true <- valid_id?(id),
+         {:ok, entry} <- Map.fetch(manifest(root)["themes"] || %{}, id),
+         dir = entry_dir(entry, id, root),
+         true <- File.regular?(Path.join(dir, "theme.json")) do
+      dir
+    else
+      _ -> nil
+    end
   end
+
+  defp entry_dir(path, _id, root) when is_binary(path), do: Path.expand(path, root)
+  defp entry_dir(%{"path" => path}, _id, root) when is_binary(path), do: Path.expand(path, root)
+  defp entry_dir(_entry, id, root), do: Path.join(dir(root), id)
+
+  @doc "True when `id` is a declared theme whose package resolves."
+  def installed?(id, root \\ File.cwd!()), do: root(id, root) != nil
+
+  @doc """
+  The effective theme for a request: the READER's choice (the settings panel's `kd-theme` cookie)
+  beats the SITE's (doc_set `settings.theme.id`, else `config :keen_docs, :theme`).
+
+    * reader `"none"` → `nil`, the pure-css baseline, even on a themed doc set;
+    * reader `<id>` → that theme when it is declared and resolves, otherwise ignored (a stale or
+      forged cookie falls through to the site's choice);
+    * reader `nil` → the site's id when it resolves, else `nil`. The site's `"none"` is the baseline.
+  """
+  def resolve(reader, site, root \\ File.cwd!())
+  def resolve("none", _site, _root), do: nil
+
+  def resolve(reader, site, root) when is_binary(reader) do
+    if installed?(reader, root), do: reader, else: resolve(nil, site, root)
+  end
+
+  def resolve(_reader, site, root) do
+    if is_binary(site) and site != "none" and installed?(site, root), do: site
+  end
+
+  @doc "True when the reader's choice actually overrides the site (`\"none\"` or a resolvable id)."
+  def reader_override?(reader, root \\ File.cwd!())
+  def reader_override?("none", _root), do: true
+  def reader_override?(reader, root) when is_binary(reader), do: installed?(reader, root)
+  def reader_override?(_reader, _root), do: false
+
+  @doc "The reader-selectable themes: `[{id, display name}]` for every resolvable declared theme."
+  def choices(root \\ File.cwd!()) do
+    for id <- declared(root), theme = read(id, root), do: {id, theme["name"] || id}
+  end
+
+  @doc "Decoded `theme.json` of a resolved theme, or `nil`."
+  def read(id, root \\ File.cwd!()) do
+    case root(id, root) do
+      nil -> nil
+      dir -> read_json(Path.join(dir, "theme.json"))
+    end
+  end
+
+  # ── the colour half ─────────────────────────────────────────────────────────
+
+  @doc """
+  The URL of a theme's stylesheet (`/themes/<id>/dist/<id>.css`), or `nil` when the theme is
+  unresolved or ships no CSS (a layout-only theme). Served by the router from the package's `dist/`,
+  so a relative `../assets/…` inside the CSS lands on `/themes/<id>/assets/…`.
+  """
+  def css_href(id, root \\ File.cwd!()) do
+    if file(id, ["dist", "#{id}.css"], root), do: "/themes/#{id}/dist/#{id}.css"
+  end
+
+  @doc """
+  Absolute path of a file inside a resolved theme package, or `nil` when the theme is unresolved,
+  the file is missing, or `segments` would escape the package (traversal guard for the router).
+  """
+  def file(id, segments, root \\ File.cwd!()) when is_list(segments) do
+    with dir when is_binary(dir) <- root(id, root),
+         true <- Enum.all?(segments, &safe_segment?/1),
+         path = Path.join([dir | segments]),
+         true <- File.regular?(path) do
+      path
+    else
+      _ -> nil
+    end
+  end
+
+  @doc """
+  The colour modes a theme supports — the mode ids of its default colour variant in `theme.json`
+  (`colorVariants[].modes[].id`, pure-admin's manifest shape). `[]` when unresolved or undeclared,
+  which means "no constraint".
+  """
+  def modes(id, root \\ File.cwd!()) do
+    case read(id, root) do
+      %{"colorVariants" => [_ | _] = variants} ->
+        variant = Enum.find(variants, & &1["default"]) || hd(variants)
+        for %{"id" => m} <- variant["modes"] || [], is_binary(m), do: m
+
+      _ ->
+        []
+    end
+  end
+
+  @doc """
+  `"dark"` / `"light"` when the theme supports exactly that one mode (cobalt2 is dark-only), else
+  `nil`. A locked theme has no reader choice to make: the View stamps the mode server-side and drops
+  the mode controls.
+  """
+  def mode_lock(id, root \\ File.cwd!()) do
+    case modes(id, root) do
+      [m] when m in ["dark", "light"] -> m
+      _ -> nil
+    end
+  end
+
+  defp safe_segment?(s), do: is_binary(s) and s not in ["", ".", ".."] and not String.contains?(s, ["/", "\\", <<0>>])
+
+  # ── the shape half ──────────────────────────────────────────────────────────
+
+  @doc """
+  The merged render contract for a theme: the baseline defaults overlaid with the `keendocs` block
+  of its `theme.json`. `nil` or an unresolved id → the defaults verbatim. Nested keys deep-merge, so
+  a block that sets only `{"toc": {"placement": "right-rail"}}` keeps every other default. Always a
+  fully-populated map.
+  """
+  def render_block(id, root \\ File.cwd!())
+  def render_block(nil, _root), do: @render_defaults
+
+  def render_block(id, root) when is_binary(id) do
+    block = (read(id, root) || %{})["keendocs"]
+    deep_merge(@render_defaults, if(is_map(block), do: block, else: %{}))
+  end
+
+  # ── install (stand-in for `keendocs themes install`) ────────────────────────
+
+  @doc """
+  Snapshot every declared theme that resolves to a `path` (typically set in `.keendocs.json`) into
+  `themesDir/<id>` — `theme.json` + `dist/` + `assets/` — and write `keendocs.lock.json`
+  (`{id: {source, version}}`). Themes already served from `themesDir` are recorded as-is. Returns
+  the lock map. Mirrors `pureadmin themes install`; there is no registry to download from yet.
+  """
+  def install(root \\ File.cwd!()) do
+    target_root = dir(root)
+    entries = manifest(root)["themes"] || %{}
+
+    lock =
+      for id <- declared(root), src = root(id, root), into: %{} do
+        target = Path.join(target_root, id)
+
+        if Path.expand(src) != Path.expand(target) do
+          File.rm_rf!(target)
+          File.mkdir_p!(target)
+          File.cp!(Path.join(src, "theme.json"), Path.join(target, "theme.json"))
+
+          for sub <- ["dist", "assets"], File.dir?(Path.join(src, sub)) do
+            File.cp_r!(Path.join(src, sub), Path.join(target, sub))
+          end
+        end
+
+        source = if is_map(entries[id]), do: entries[id]["path"], else: entries[id]
+        {id, %{"source" => source || Path.relative_to(target, root), "version" => read_json(Path.join(src, "theme.json"))["version"]}}
+      end
+
+    File.write!(Path.join(root, @lock), Jason.encode_to_iodata!(%{"themesDir" => Path.relative_to(target_root, root), "themes" => lock}, pretty: true))
+    lock
+  end
+
+  defp read_json(path) do
+    with {:ok, json} <- File.read(path), {:ok, map} when is_map(map) <- Jason.decode(json) do
+      map
+    else
+      _ -> nil
+    end
+  end
+
+  # A theme id is a lowercase slug — it names the snapshot dir and the CSS file, so it can never
+  # escape themesDir.
+  defp valid_id?(id), do: is_binary(id) and id =~ ~r/^[a-z][a-z0-9-]*$/
 
   # Recursive map merge: nested maps merge key-by-key (so partial overrides keep sibling defaults);
   # any non-map value (or a map replacing a nil like `fonts`) is taken from the override.
