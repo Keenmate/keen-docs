@@ -13,11 +13,12 @@ defmodule KeenDocs.Database.Models.GetDocNavModel do
     full_title: String.t(),
     slug: String.t(),
     variant_code: String.t(),
+    url: String.t(),
     is_section: boolean(),
     has_children: boolean()
   }
 
-  @fields [:level, :node_path, :label, :full_title, :slug, :variant_code, :is_section, :has_children]
+  @fields [:level, :node_path, :label, :full_title, :slug, :variant_code, :url, :is_section, :has_children]
 
   @enforce_keys @fields
   defstruct @fields

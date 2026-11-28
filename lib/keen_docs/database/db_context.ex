@@ -40,6 +40,70 @@ defmodule KeenDocs.Database do
 
 
       @doc """
+      Calls database function public.delete_doc_asset
+      """
+      @spec delete_doc_asset(String.t(), String.t(), String.t(), String.t(), String.t(), integer()) ::
+              {:ok, [Models.DeleteDocAssetModel.t()]} | {:error, any()}
+      def delete_doc_asset(created_by, correlation_id, doc_set_code, variant_code, path, tenant_id) do
+        Logger.debug("Calling stored procedure", procedure: "delete_doc_asset")
+
+        query(
+          "select * from public.delete_doc_asset($1, $2, $3, $4, $5, $6)",
+          [created_by, correlation_id, doc_set_code, variant_code, path, tenant_id]
+        )
+        |> Parsers.DeleteDocAssetParser.parse_result()
+      end
+
+
+      @doc """
+      Calls database function public.delete_doc_nav
+      """
+      @spec delete_doc_nav(String.t(), String.t(), String.t(), integer()) ::
+              {:ok, [Models.DeleteDocNavModel.t()]} | {:error, any()}
+      def delete_doc_nav(created_by, correlation_id, doc_set_code, tenant_id) do
+        Logger.debug("Calling stored procedure", procedure: "delete_doc_nav")
+
+        query(
+          "select * from public.delete_doc_nav($1, $2, $3, $4)",
+          [created_by, correlation_id, doc_set_code, tenant_id]
+        )
+        |> Parsers.DeleteDocNavParser.parse_result()
+      end
+
+
+      @doc """
+      Calls database function public.delete_document
+      """
+      @spec delete_document(String.t(), String.t(), String.t(), String.t(), String.t(), integer()) ::
+              {:ok, [Models.DeleteDocumentModel.t()]} | {:error, any()}
+      def delete_document(created_by, correlation_id, doc_set_code, variant_code, slug, tenant_id) do
+        Logger.debug("Calling stored procedure", procedure: "delete_document")
+
+        query(
+          "select * from public.delete_document($1, $2, $3, $4, $5, $6)",
+          [created_by, correlation_id, doc_set_code, variant_code, slug, tenant_id]
+        )
+        |> Parsers.DeleteDocumentParser.parse_result()
+      end
+
+
+      @doc """
+      Calls database function public.delete_unreferenced_content_blobs
+      """
+      @spec delete_unreferenced_content_blobs(String.t(), String.t()) ::
+              {:ok, [Models.DeleteUnreferencedContentBlobsModel.t()]} | {:error, any()}
+      def delete_unreferenced_content_blobs(created_by, correlation_id) do
+        Logger.debug("Calling stored procedure", procedure: "delete_unreferenced_content_blobs")
+
+        query(
+          "select * from public.delete_unreferenced_content_blobs($1, $2)",
+          [created_by, correlation_id]
+        )
+        |> Parsers.DeleteUnreferencedContentBlobsParser.parse_result()
+      end
+
+
+      @doc """
       Calls database function public.ensure_content_blob
       """
       @spec ensure_content_blob(String.t(), String.t(), binary(), integer()) ::
@@ -56,16 +120,32 @@ defmodule KeenDocs.Database do
 
 
       @doc """
+      Calls database function public.ensure_doc_asset
+      """
+      @spec ensure_doc_asset(String.t(), String.t(), String.t(), String.t(), String.t(), binary(), integer()) ::
+              {:ok, [Models.EnsureDocAssetModel.t()]} | {:error, any()}
+      def ensure_doc_asset(created_by, correlation_id, doc_set_code, variant_code, path, content, tenant_id) do
+        Logger.debug("Calling stored procedure", procedure: "ensure_doc_asset")
+
+        query(
+          "select * from public.ensure_doc_asset($1, $2, $3, $4, $5, $6, $7)",
+          [created_by, correlation_id, doc_set_code, variant_code, path, content, tenant_id]
+        )
+        |> Parsers.EnsureDocAssetParser.parse_result()
+      end
+
+
+      @doc """
       Calls database function public.ensure_doc_nav
       """
-      @spec ensure_doc_nav(String.t(), String.t(), String.t(), String.t(), String.t(), String.t(), integer(), boolean(), String.t(), integer()) ::
+      @spec ensure_doc_nav(String.t(), String.t(), String.t(), String.t(), String.t(), String.t(), integer(), boolean(), String.t(), String.t(), integer()) ::
               {:ok, [Models.EnsureDocNavModel.t()]} | {:error, any()}
-      def ensure_doc_nav(created_by, correlation_id, doc_set_code, node_path, label, slug, sort_order, is_section, variant_code, tenant_id) do
+      def ensure_doc_nav(created_by, correlation_id, doc_set_code, node_path, label, slug, sort_order, is_section, variant_code, url, tenant_id) do
         Logger.debug("Calling stored procedure", procedure: "ensure_doc_nav")
 
         query(
-          "select * from public.ensure_doc_nav($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)",
-          [created_by, correlation_id, doc_set_code, node_path, label, slug, sort_order, is_section, variant_code, tenant_id]
+          "select * from public.ensure_doc_nav($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)",
+          [created_by, correlation_id, doc_set_code, node_path, label, slug, sort_order, is_section, variant_code, url, tenant_id]
         )
         |> Parsers.EnsureDocNavParser.parse_result()
       end
@@ -200,6 +280,22 @@ defmodule KeenDocs.Database do
 
 
       @doc """
+      Calls database function public.get_doc_asset
+      """
+      @spec get_doc_asset(String.t(), String.t(), String.t()) ::
+              {:ok, [Models.GetDocAssetModel.t()]} | {:error, any()}
+      def get_doc_asset(doc_set_code, variant_code, path) do
+        Logger.debug("Calling stored procedure", procedure: "get_doc_asset")
+
+        query(
+          "select * from public.get_doc_asset($1, $2, $3)",
+          [doc_set_code, variant_code, path]
+        )
+        |> Parsers.GetDocAssetParser.parse_result()
+      end
+
+
+      @doc """
       Calls database function public.get_doc_nav
       """
       @spec get_doc_nav(String.t()) ::
@@ -312,6 +408,22 @@ defmodule KeenDocs.Database do
 
 
       @doc """
+      Calls database function public.list_doc_assets
+      """
+      @spec list_doc_assets(String.t(), String.t()) ::
+              {:ok, [Models.ListDocAssetsModel.t()]} | {:error, any()}
+      def list_doc_assets(doc_set_code, variant_code) do
+        Logger.debug("Calling stored procedure", procedure: "list_doc_assets")
+
+        query(
+          "select * from public.list_doc_assets($1, $2)",
+          [doc_set_code, variant_code]
+        )
+        |> Parsers.ListDocAssetsParser.parse_result()
+      end
+
+
+      @doc """
       Calls database function public.list_doc_sets
       """
       @spec list_doc_sets() ::
@@ -340,6 +452,22 @@ defmodule KeenDocs.Database do
           [doc_set_code]
         )
         |> Parsers.ListDocVariantsParser.parse_result()
+      end
+
+
+      @doc """
+      Calls database function public.list_documents
+      """
+      @spec list_documents(String.t(), String.t()) ::
+              {:ok, [Models.ListDocumentsModel.t()]} | {:error, any()}
+      def list_documents(doc_set_code, variant_code) do
+        Logger.debug("Calling stored procedure", procedure: "list_documents")
+
+        query(
+          "select * from public.list_documents($1, $2)",
+          [doc_set_code, variant_code]
+        )
+        |> Parsers.ListDocumentsParser.parse_result()
       end
 
 

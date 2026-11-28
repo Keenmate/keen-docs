@@ -6,6 +6,15 @@ everything lives under Unreleased until the first tagged version.
 
 ## [Unreleased]
 
+### Added — database groundwork for publish/ingest (2026-11-28)
+
+- Regenerated `KeenDocs.Database` for keen-docs-database's publish write path: `ensure_doc_asset`,
+  `get_doc_asset`, `list_doc_assets`, `list_documents`, `delete_document`, `delete_doc_asset`,
+  `delete_doc_nav`, `delete_unreferenced_content_blobs`; `ensure_doc_nav` takes `_url` and
+  `get_doc_nav` returns it.
+- The sidebar renders an external-link nav leaf (`url`) as a plain link (the seed's "GitHub ↗").
+  Nothing serves assets or ingests bundles yet — that's the next step.
+
 ### Added — layout + content width (pure-admin's fluid / container model, 2026-11-28)
 
 - **Layout width** — the app shell is `fluid` (default) or a pure-css `pc-container-sm|md|lg|xl|2xl`

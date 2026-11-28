@@ -133,8 +133,7 @@ the packed zip carries a generated `manifest.json` (checksums). That resolves th
 - Explicit, not derived from folder order or front matter: array order **is** `sort_order`.
 - `page` is a slug resolved against the variant being read (the DB model: nav is per doc set);
   `shared:<slug>` pins a leaf to the `shared` variant.
-- `url` leaves are external links. **Needs a schema change**: `doc_nav` has no `url` column today
-  (`site_nav` does).
+- `url` leaves are external links (`doc_nav.url`; http(s) or site-relative only, enforced in SQL).
 - A page that a variant doesn't have is hidden from that variant's sidebar (needs checking in
   `View.sidebar_html`).
 
@@ -160,9 +159,8 @@ Files under `assets/` (doc-set-wide or per-variant) are served at
 `/:set/_assets/<path>` and `/:set/:variant/_assets/<path>`, with content-type by extension. Pages
 reference them with relative paths (`assets/samples.js`), which the renderer resolves.
 
-**Needs a schema change**: there is no asset table. Proposal: `public.doc_asset (doc_set_id,
-doc_variant_id null, path, content_sha → content_blob)`, so assets get the same per-file dedup as
-pages. Images, demo data, helper JS modules and the component's `custom-elements.json` all live
+Stored in `public.doc_asset (doc_set_id, doc_variant_id null, path, content_sha → content_blob)`,
+so assets get the same per-file dedup as pages. Images, demo data, helper JS modules and the component's `custom-elements.json` all live
 there.
 
 ## 2. Publish (CLI)
@@ -205,8 +203,9 @@ Pipeline, **in one DB transaction** (all or nothing):
    `ensure_document` per page → `ensure_doc_asset` per asset → nav.
 5. **Prune.** A published variant is authoritative: pages and assets in the DB but not in the bundle
    are deleted. Variants not in the bundle are left alone. The nav is replaced as a whole.
-   **Needs new SQL**: there are no delete functions today. Blobs are never deleted at ingest
-   (other variants may share them); orphan collection is a separate maintenance job.
+   (`delete_document` / `delete_doc_asset` / `delete_doc_nav`, diffed against `list_documents` /
+   `list_doc_assets`.) Blobs are never deleted at ingest
+   (other variants may share them); `delete_unreferenced_content_blobs` is a separate maintenance job.
 
 Response: `200 {verdict: "updated"|"unchanged", variants: {"2.0.0": {verdict, pages: {stored,
 deduped, removed}, assets: {…}}}}`.

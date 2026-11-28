@@ -370,14 +370,20 @@ defmodule KeenDocs.Web.View do
         # Only genuinely deeper nesting (level 3+) gets a small indent.
         ind = if n.level > 2, do: ~s( style="margin-inline-start:#{(n.level - 2) * 0.7}rem"), else: ""
 
-        if n.is_section do
-          ~s(<li class="pc-sidebar__section"#{ind}>#{esc(n.label)}</li>)
-        else
-          v = n.variant_code || base_variant
-          show = Map.get(vmap, v, true)
-          active = if n.slug == active_slug, do: " pc-sidebar__link--active", else: ""
+        cond do
+          n.is_section ->
+            ~s(<li class="pc-sidebar__section"#{ind}>#{esc(n.label)}</li>)
 
-          ~s(<li class="pc-sidebar__item"#{ind}><a class="pc-sidebar__link#{active}" href="#{doc_path(set, v, n.slug, show)}"><span class="pc-sidebar__label">#{esc(n.label)}</span></a></li>)
+          # An external-link leaf (the DB's ck_doc_nav_url already limits it to http(s) / site-relative).
+          n.url ->
+            ~s(<li class="pc-sidebar__item"#{ind}><a class="pc-sidebar__link" href="#{esc(n.url)}" rel="noopener"><span class="pc-sidebar__label">#{esc(n.label)}</span></a></li>)
+
+          true ->
+            v = n.variant_code || base_variant
+            show = Map.get(vmap, v, true)
+            active = if n.slug == active_slug, do: " pc-sidebar__link--active", else: ""
+
+            ~s(<li class="pc-sidebar__item"#{ind}><a class="pc-sidebar__link#{active}" href="#{doc_path(set, v, n.slug, show)}"><span class="pc-sidebar__label">#{esc(n.label)}</span></a></li>)
         end
       end)
 

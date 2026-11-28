@@ -28,7 +28,7 @@ defmodule KeenDocs.Database.Parsers.GetDocNavParser do
     {:ok, results}
   end
 
-  defp parse_row([level, node_path, label, full_title, slug, variant_code, is_section, has_children]) do
+  defp parse_row([level, node_path, label, full_title, slug, variant_code, url, is_section, has_children]) do
     {:ok, %GetDocNavModel{
       level: level,
       node_path: node_path,
@@ -36,6 +36,7 @@ defmodule KeenDocs.Database.Parsers.GetDocNavParser do
       full_title: full_title,
       slug: slug,
       variant_code: variant_code,
+      url: url,
       is_section: is_section,
       has_children: has_children,
     }}
