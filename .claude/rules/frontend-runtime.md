@@ -78,3 +78,18 @@ concrete set of keen-docs-owned components to justify it.
 - **No new inline `<script>` strings in View** beyond what is already there; new behaviour goes in
   `priv/web/keendocs/*.js`.
 - `priv/web/vendor/pure-css/*` is **vendored, not authored** — change `../pure-css` and re-vendor.
+- **Write CSS in pure-css 2.0 token names** (`--base-primary-color`, `--base-*-bg-subtle`,
+  `--base-*-text-color`, `--base-on-*-text-color`, `--pc-primary-color`, `--pc-<role>-color`,
+  `--pc-link-color`) — never the 1.x `accent` / `-bg-light` / `-text` / `--pc-accent` names. A stale
+  name doesn't error: its `var()` fallback renders, so the baseline looks fine and only an installed
+  theme exposes it. After every re-vendor, scan every `var(--base-*|--pc-*)` in keen-docs CSS against
+  what the vendored CSS defines (only keen-docs' own `--pc-brand-*` / `--pc-sidebar-*` / `--kd-*`
+  knobs may be undefined).
+- **Text on a fill is `--base-on-<role>-text-color`** (pure-css derives black/white against the fill),
+  never a literal `#fff` — a theme's fill can be light (cobalt2's yellow primary).
+- **Page widths are two server-rendered body classes**, resolved by `KeenDocs.Web.LayoutWidth`:
+  the shell is pure-css' `pc-container-<size>` (absent = fluid, pure-admin's model) and the reading
+  measure is `kd-content--readable|full`. Precedence: reader cookie (`kd-layout` / `kd-content`) →
+  doc_set `settings.layout` → theme render block `width` → fluid + readable. Don't reintroduce a
+  hardcoded content cap outside that switch. Doc bodies render in `article.kd-doc` (style-free);
+  `.kd-page` is the standalone POC's page shell only.

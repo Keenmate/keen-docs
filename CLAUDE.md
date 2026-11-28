@@ -26,7 +26,7 @@ make poc                            # → build/poc.html (open in a browser)
 make dev                            # web test harness → http://localhost:4000 (frees the port first)
 make db-gen                         # regenerate KeenDocs.Database.* from the live keen_docs DB
 make demo                           # read-only visualizer over the seeded content
-mix test                            # keen-docs' own tests; run `mix test` in ../keen-markdown too
+mix test                            # keen-docs' own tests (boots the app on :4000 — stop `make dev` first); run `mix test` in ../keen-markdown too
 make e2e                            # Playwright browser suite (e2e/) — needs Postgres; `make e2e-install` once
 ```
 
