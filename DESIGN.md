@@ -473,7 +473,7 @@ The persistence layer is real and proven end to end, using two KeenMate tools:
   reachable (VPN to `db-01.km8.local`). Not yet supervised at boot — start `KeenDocs.Repo` where a live DB
   is actually needed (the eventual Phoenix supervisor / test helper).
 
-- **keen_docs content schema (`public.*`, migration `100_docs_content.sql`)** — the first application domain,
+- **keen_docs content schema (`public.*`, migrations `100`–`105`)** — the first application domain,
   authored to the **Bliss PostgreSQL guidelines** (`BlissFramework/web/docs/coding-guidelines-postgres`).
   Main-project tables live in **`public`** (KeenMate convention), not a dedicated schema; the migration sits
   in the 100+ range (000–099 is the borrowed permission-model framework). Singular tables with

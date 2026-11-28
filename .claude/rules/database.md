@@ -16,7 +16,7 @@ paths:
 (The "no Ecto" rule and the `doc_variant` vocabulary rule stay in the root CLAUDE.md.)
 
 - **The SQL lives in `../keen-docs-database`** (managed by **debee**), NOT here. The keen_docs content
-  domain is `100_docs_content.sql` (`public.doc_set → doc_variant → document` + content-addressed
+  domain is `100`–`105` (`100_tables_docs` … `105_functions_site`; `public.doc_set → doc_variant → document` + content-addressed
   `content_blob`; `const` lookups `doc_set_kind`/`package_ecosystem`/`version_maturity`), example seed
   is `999_examples.sql` (swept, recreated every `make setup`). Authored to the **Bliss PostgreSQL
   guidelines** — verbs from the registry (`ensure`, not "ingest"), tables in `public`, audit columns
