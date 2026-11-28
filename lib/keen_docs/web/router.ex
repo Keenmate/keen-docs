@@ -8,7 +8,11 @@ defmodule KeenDocs.Web.Router do
       POST /resolve
       GET  /:set                   set landing — variants + their pages
       GET  /:set/:seg              guide page (hidden variant) OR variant landing
-      GET  /:set/:variant/:slug    a rendered document
+      GET  /:set/:variant/*slug    a rendered document (slugs may nest: features/basic)
+      GET  /:set/*slug             a doc-set-wide or guide page with a nested slug
+      GET  /:set/_assets/*path     a set-wide bundle asset
+      GET  /:set/:variant/_assets/*path   a variant's bundle asset
+      POST /api/doc-sets/upload    `keendocs publish` (KeenDocs.Web.PublishApi)
 
   Handlers are thin: they call `KeenDocs.Content` (the db-gen wrappers) and render with
   `KeenDocs.Web.View`. Nothing here knows the shape of a component vs a guide — that all
@@ -19,7 +23,11 @@ defmodule KeenDocs.Web.Router do
   alias KeenDocs.Web.View
   import View, only: [esc: 1, badge: 2, doc_path: 4]
 
-  plug Plug.Parsers, parsers: [:urlencoded, :json], pass: ["*/*"], json_decoder: Jason
+  # multipart carries `keendocs publish` uploads; the cap matches KeenDocs.Publish.Bundle's.
+  plug Plug.Parsers,
+    parsers: [:urlencoded, {:multipart, length: 100 * 1024 * 1024}, :json],
+    pass: ["*/*"],
+    json_decoder: Jason
   plug :put_reader_theme
   plug :match
   plug :dispatch
@@ -65,6 +73,22 @@ defmodule KeenDocs.Web.Router do
 
   get "/themes/:id/assets/*path" do
     send_theme_file(conn, id, ["assets" | path])
+  end
+
+  # ── publish API ───────────────────────────────────────────────────────────
+  post "/api/doc-sets/upload" do
+    KeenDocs.Web.PublishApi.upload(conn)
+  end
+
+  # ── bundle assets (public.doc_asset) ──────────────────────────────────────
+  # Files a content bundle shipped in assets/ — set-wide or per variant. Only whitelisted types
+  # are ever stored or sent (KeenDocs.Publish.AssetTypes); before the greedy /:set/... routes.
+  get "/:set/_assets/*path" do
+    send_doc_asset(conn, set, nil, path)
+  end
+
+  get "/:set/:variant/_assets/*path" do
+    send_doc_asset(conn, set, variant, path)
   end
 
   # ── hub ───────────────────────────────────────────────────────────────────
@@ -183,33 +207,6 @@ defmodule KeenDocs.Web.Router do
     page(conn, "Resolve", resolve_form(text, result))
   end
 
-  # ── a rendered document (explicit variant) ────────────────────────────────
-  get "/:set/:variant/:slug" do
-    render_document(conn, set, variant, slug)
-  end
-
-  # ── /:set/:seg — guide page (hidden variant) OR a variant landing ──────────
-  get "/:set/:seg" do
-    variants = Content.rows(Content.list_doc_variants(set))
-
-    cond do
-      variants == [] ->
-        not_found(conn)
-
-      Enum.any?(variants, &(&1.code == seg)) ->
-        variant = Enum.find(variants, &(&1.code == seg))
-        variant_landing(conn, set, variant)
-
-      true ->
-        # not a variant code → a slug. Resolve it in the default variant (guide page), then
-        # in a hidden variant (a doc-set-wide page like /web-multiselect/changelog).
-        case resolve_page_variant(set, seg, variants) do
-          nil -> not_found(conn)
-          vcode -> render_document(conn, set, vcode, seg)
-        end
-    end
-  end
-
   # ── set landing / homepage ────────────────────────────────────────────────
   # If the set declares a home_slug (its authored landing page), render that document;
   # otherwise fall back to the auto-generated variant list.
@@ -231,6 +228,36 @@ defmodule KeenDocs.Web.Router do
 
       true ->
         set_landing(conn, set, variants)
+    end
+  end
+
+  # ── /:set/... — a variant landing, a document, or a guide / doc-set-wide page ──
+  # Slugs may nest (`features/basic`), so everything after the set is one glob:
+  #   [variant]            → that variant's landing
+  #   [variant | slug…]    → a document in that variant (shown or hidden)
+  #   [slug…]              → not a variant code: the page in the default variant (a guide), else
+  #                          in a hidden variant (a doc-set-wide page like /web-multiselect/changelog)
+  get "/:set/*rest" do
+    variants = Content.rows(Content.list_doc_variants(set))
+    variant = Enum.find(variants, &(&1.code == hd(rest)))
+
+    cond do
+      variants == [] ->
+        not_found(conn)
+
+      variant && tl(rest) == [] ->
+        variant_landing(conn, set, variant)
+
+      variant ->
+        render_document(conn, set, variant.code, Enum.join(tl(rest), "/"))
+
+      true ->
+        slug = Enum.join(rest, "/")
+
+        case resolve_page_variant(set, slug, variants) do
+          nil -> not_found(conn)
+          vcode -> render_document(conn, set, vcode, slug)
+        end
     end
   end
 
@@ -285,7 +312,12 @@ defmodule KeenDocs.Web.Router do
     docset = Content.one(Content.get_doc_set(set))
     nav = Content.rows(Content.get_doc_nav(set))
     variants = Content.rows(Content.list_doc_variants(set))
-    sidebar = View.sidebar_html(set, nav, active_variant, active_slug, variants, docset, reader_theme(conn))
+    # every {variant, slug} that exists, so a nav leaf a version doesn't have is left out of that
+    # version's sidebar instead of linking to a 404 (list_documents: uncapped, one per variant)
+    pages =
+      for v <- variants, d <- Content.rows(Content.list_documents(set, v.code)), into: MapSet.new(), do: {v.code, d.slug}
+
+    sidebar = View.sidebar_html(set, nav, active_variant, active_slug, variants, docset, reader_theme(conn), pages)
     {docset, sidebar}
   end
 
@@ -549,6 +581,31 @@ defmodule KeenDocs.Web.Router do
         |> put_resp_content_type(MIME.from_path(path), nil)
         |> put_resp_header("cache-control", "public, max-age=120")
         |> send_file(200, path)
+    end
+  end
+
+  # A bundle asset from the database: whitelisted type, nosniff, the SVG sandbox, and the blob's
+  # sha as a strong ETag (assets are content-addressed, so the sha IS the version).
+  defp send_doc_asset(conn, set, variant, segments) do
+    path = Enum.join(segments, "/")
+    type = KeenDocs.Publish.AssetTypes.content_type(path)
+
+    case type && Content.one(Content.get_doc_asset(set, variant, path)) do
+      nil ->
+        send_resp(conn, 404, "missing asset")
+
+      asset ->
+        etag = ~s("#{asset.content_sha}")
+
+        conn =
+          KeenDocs.Publish.AssetTypes.headers(path)
+          |> Enum.reduce(conn, fn {k, v}, c -> put_resp_header(c, k, v) end)
+          |> put_resp_header("etag", etag)
+          |> put_resp_header("cache-control", "public, max-age=300")
+
+        if etag in get_req_header(conn, "if-none-match"),
+          do: send_resp(conn, 304, ""),
+          else: conn |> put_resp_content_type(type, nil) |> send_resp(200, asset.content)
     end
   end
 

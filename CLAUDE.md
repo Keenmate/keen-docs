@@ -28,6 +28,7 @@ make db-gen                         # regenerate KeenDocs.Database.* from the li
 make demo                           # read-only visualizer over the seeded content
 mix test                            # keen-docs' own tests (boots the app on :4000 — stop `make dev` first); run `mix test` in ../keen-markdown too
 make e2e                            # Playwright browser suite (e2e/) — needs Postgres; `make e2e-install` once
+cd cli && npm test                  # the `keendocs` publish CLI (Node); `npm link` it to publish a content repo
 ```
 
 ## Architecture in one breath

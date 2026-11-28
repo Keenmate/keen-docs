@@ -12,3 +12,9 @@ config :keen_docs, KeenDocs.Repo,
   username: "FILL_ME_UP",
   password: "FILL_ME_UP",
   database: "FILL_ME_UP"
+
+# Publish API keys. FILL_ME_UP is never accepted as a key (KeenDocs.Web.PublishApi skips it), so
+# an unconfigured deploy rejects every upload instead of trusting the sentinel.
+config :keen_docs, KeenDocs.Publish,
+  api_keys: ["FILL_ME_UP"],
+  min_cli_version: "0.1.0"

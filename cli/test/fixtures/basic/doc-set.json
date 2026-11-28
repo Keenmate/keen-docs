@@ -1,0 +1,11 @@
+{
+  "code": "web-multiselect",
+  "title": "Web MultiSelect",
+  "kind": "component",
+  "description": "A lightweight, themeable multi-select web component.",
+  "home": "index",
+  "packages": [{ "ecosystem": "npm", "name": "@keenmate/web-multiselect", "primary": true }],
+  "defaultVariant": "2.0.0",
+  "variants": ["2.0.0"],
+  "settings": { "author": "KeenMate" }
+}

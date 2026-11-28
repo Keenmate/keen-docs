@@ -50,6 +50,11 @@ config/*.local.exs
 /keendocs.lock.json
 /themes/
 
+# Content repos under examples/ (and anyone using the keendocs CLI): the per-machine override holds
+# the publish API key, and dist/ is `keendocs pack` output.
+examples/*/.keendocs.json
+examples/*/dist/
+
 # e2e (Playwright) — the package.json only carries the test runner.
 /node_modules/
 /test-results/

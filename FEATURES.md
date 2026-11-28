@@ -1,4 +1,4 @@
-# keen-docs — feature set (as of 2026-11-28)
+# keen-docs — feature set (as of 2026-11-29)
 
 A snapshot of what the POC can actually do today, by layer. Legend:
 **✅ working** · **🧪 proven in a throwaway spike** (`tmp/`, findings in `DESIGN.md §8`) · **⬜ not built**.
@@ -36,7 +36,7 @@ Who uses keen-docs, and for what. Each row names where it is built (or why it is
 | Mount a compiled Svelte island when markup isn't enough (`:::app`) | ✅ | §2 |
 | Document the directive syntax itself (`:::code` showing a `:::demo` block verbatim) | ✅ | §1 raw-body directives |
 | Inspect what the search index extracted from my page | ✅ | 🔍 inspector |
-| Publish content from the package's repo with a CLI (`keendocs` pack + upload) | 🧪 | spike only |
+| Publish content from the package's repo with a CLI (`keendocs validate` / `pack` / `publish`) | ✅ | §8, `docs/content-bundle.md` |
 | Use `{{vars}}` (e.g. the current version) inside content | 🧪 | spike only |
 
 ### Site owner / theme author
@@ -182,12 +182,31 @@ are vendored from `@keenmate/pure-css` 2.0.0-rc05; keen-docs' own widgets are `k
 
 Full vocabulary: [`docs/themes.md`](./docs/themes.md).
 
-## 8. Tests
+## 8. Publishing — `keendocs` CLI + ingest
+
+A content repo (`keendocs.json` + `docs/`) publishes with one command; the server validates and
+writes it in one transaction. Format and contract: [`docs/content-bundle.md`](./docs/content-bundle.md).
+Worked example: [`examples/example-component`](./examples/example-component).
+
+| Capability | Status |
+|---|---|
+| `keendocs validate` / `pack` / `publish [--variant] [--dry-run]` (Node, `cli/`, layered config + API key like pure-admin-cli) | ✅ |
+| Deterministic zip + `manifest.json` (per-file sha256, rolled-up `contentSha` / `variantShas`) | ✅ |
+| `POST /api/doc-sets/upload` — API key (401), CLI version gate (426), every validation error at once (422), dry run | ✅ |
+| Bundle validation as a safety boundary: zip-slip / size caps, sha verification, strict JSON, settings whitelist, URL schemes, every page rendered | ✅ |
+| One-transaction ingest: diff by sha, write only changes, **prune** removed pages / assets, nav rewritten only when it changed | ✅ |
+| Nested slugs (`/:set/:variant/features/basic`) | ✅ |
+| Bundle assets served from the DB (`/:set/_assets/…`, `/:set/:variant/_assets/…`): type whitelist, nosniff, ETag, SVG sandbox | ✅ |
+| Sidebar hides nav leaves the reader's version doesn't have | ✅ |
+
+## 9. Tests
 
 | Suite | Status |
 |---|---|
-| `mix test` — keen-docs (extensions, themes, layout width, …) | ✅ 51 tests |
+| `mix test` — keen-docs (extensions, themes, layout width, publish bundle / ingest / API, sidebar, …) | ✅ 74 tests |
 | `mix test` in `../keen-markdown` — the engine | ✅ |
+| `cd cli && npm test` — the CLI: rolled-up shas, validation, pack contents, config, upload | ✅ 11 tests |
+| SQL: `tests/test_docs_publish` in `../keen-docs-database` (single default, nav url rules, asset dedup, pruning) | ✅ 15 checks |
 | `make e2e` — Playwright over the real harness: script order + runtime, drawer, More menu, fit shedding, search relocation, panels; fails on any console error or 4xx/5xx asset | ✅ 25 specs |
 
 ---
@@ -198,7 +217,8 @@ Full vocabulary: [`docs/themes.md`](./docs/themes.md).
 |---|---|---|
 | Full Phoenix app | ⬜ | Still plain Mix + Plug; no LiveView. Harness designed to promote without rework. |
 | Real-server demo endpoints (generic data-shape APIs) | ⬜ | The "hard problem" in DESIGN.md §4. |
-| `keendocs` CLI (pack + upload / ingest, themes install) | 🧪 | Publish/ingest + content-hash dedup proven in a spike; not productized. Mirrors `../pure-admin-cli`. |
+| `keendocs themes install` + an npm release of the CLI | ⬜ | Publishing works (§8); the CLI lives in `cli/` and is `npm link`ed, not on npm yet. |
+| Relative `assets/…` links in pages | ⬜ | Pages link assets by absolute `/:set/[:variant/]_assets/…` URL for now. |
 | Multi-domain routing (hub + per-package domains) | ⬜ | Designed (`docs.keenmate.dev` + `web-multiselect.keenmate.dev`); not wired in the harness. |
 | CEM → API reference generation | 🧪 | Spike only. |
 | HEEx rendering target (real components in a Phoenix portal) | 🧪 | Proven in `tmp/heex_proof` (sentinel→neutralize→swap compile-safety); no live consumer yet. |

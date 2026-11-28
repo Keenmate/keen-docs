@@ -19,3 +19,9 @@ config :keen_docs, KeenDocs.Repo,
   username: "keen_docs",
   password: "keen_docs",
   database: "keen_docs"
+
+# `keendocs publish` (POST /api/doc-sets/upload). A dev-only key, so a local CLI can publish to
+# `make dev` out of the box; put a real one in config/dev.local.exs if this server is reachable.
+config :keen_docs, KeenDocs.Publish,
+  api_keys: ["dev-publish-key"],
+  min_cli_version: "0.1.0"

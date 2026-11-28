@@ -1,0 +1,6 @@
+{
+  "title": "v1",
+  "maturity": "stable",
+  "appliesTo": ["^1.0.0"],
+  "sortOrder": 100
+}

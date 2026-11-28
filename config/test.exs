@@ -11,3 +11,7 @@ config :keen_docs, KeenDocs.Repo,
   username: "keen_docs",
   password: "keen_docs",
   database: "keen_docs"
+
+config :keen_docs, KeenDocs.Publish,
+  api_keys: ["test-publish-key"],
+  min_cli_version: "0.1.0"

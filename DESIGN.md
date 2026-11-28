@@ -551,10 +551,10 @@ All planned POCs are proven.
    regions already map onto a layout's head/body/footer slots. The P1 spike (`tmp/keen_docs_p1`) remains the
    HEEx/LiveView template.
 2. **Tabbed code** (`:::code{tabs}` + per-tab markers, see §7) to replace the POC's `<details>` source view.
-3. **Content bundle + manifest format** (folder-per-version) — the unit `keendocs publish` ships and the app ingests.
-   Draft, core decisions signed off: [`docs/content-bundle.md`](./docs/content-bundle.md).
-4. **`keendocs` CLI** (Node) — `publish` (pack + upload) mirroring `pure-admin-cli`; `init`/`dev` later.
-5. **Ingestion + storage** — upload endpoint, content-hash dedup, Postgres + fulltext.
+3. ✅ **Content bundle + manifest format** (folder-per-version) — [`docs/content-bundle.md`](./docs/content-bundle.md).
+4. ✅ **`keendocs` CLI** (Node, [`cli/`](./cli)) — `validate` / `pack` / `publish`; `init`/`dev`/`themes install` later.
+5. ✅ **Ingestion + storage** — `POST /api/doc-sets/upload` → `KeenDocs.Publish.Bundle` + `Ingest`
+   (one transaction, sha diff, pruning), assets in `public.doc_asset`. Open: relative asset links.
 6. **Domain-scoped routing** — hub vs single-package views from one app.
 7. **Generic demo endpoints** — the data-shape API (list/search, tree, sandbox, temporal).
 8. **Auth + profiles/favorites/notes** (keen-auth-permissions).

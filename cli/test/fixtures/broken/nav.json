@@ -1,0 +1,8 @@
+[
+  { "section": "Main", "items": [
+    { "label": "Home", "page": "index" },
+    { "label": "Missing", "page": "does-not-exist" },
+    { "label": "Nope", "page": "shared:nope" }
+  ]},
+  { "label": "Evil", "url": "javascript:alert(1)" }
+]

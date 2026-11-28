@@ -6,6 +6,41 @@ everything lives under Unreleased until the first tagged version.
 
 ## [Unreleased]
 
+### Added — publishing: the `keendocs` CLI and the ingest endpoint (2026-11-29)
+
+Content no longer has to be seeded by SQL: a content repo publishes itself. Format and contract in
+`docs/content-bundle.md`; worked example in `examples/example-component` (two version lines, a
+nested slug, a shared page, set-wide and per-version assets, an external nav link).
+
+- **`cli/`** — `@keenmate/keendocs` 0.1.0 (Node ≥18, one dependency, `yazl`): `validate`, `pack`,
+  `publish [--target] [--variant] [--dry-run]`. Layered `keendocs.json` / `.keendocs.json` /
+  `~/.keendocs.json` and API-key resolution like pure-admin-cli. Deterministic zips; a generated
+  `manifest.json` with per-file sha256 and rolled-up `contentSha` / `variantShas`. 11 `node:test` tests.
+- **`POST /api/doc-sets/upload`** (`KeenDocs.Web.PublishApi`) — Bearer API key from
+  `config :keen_docs, KeenDocs.Publish, api_keys:` (401; `FILL_ME_UP` never accepted), CLI version
+  gate (426), every validation error in one 422, `?dryRun=1`. Dev key `dev-publish-key` in `dev.exs`.
+- **`KeenDocs.Publish.Bundle`** — the safety boundary: zip entries checked before extraction
+  (zip-slip, counts, sizes), extraction in memory, every sha verified, strict JSON shapes, a
+  whitelisted `settings` (CSS values and colours bounded so nothing breaks out of the inline
+  `<style>`), http(s)/relative URLs only, every page rendered before it is accepted. npm-style
+  `appliesTo` ranges expand to the stored half-open bounds.
+- **`KeenDocs.Publish.Ingest`** — one transaction: doc set + packages, set-wide assets, `shared/`,
+  each bundled variant diffed by sha (unchanged files write nothing, removed pages/assets are
+  deleted), the default variant kept across a `--variant` publish, nav targets checked against what
+  exists and the nav rewritten only when it changed. A dry run rolls back.
+- **`KeenDocs.Repo.transaction/1`** — the generated wrappers join a transaction without a connection
+  argument (the connection is scoped to the calling process for the duration, as Ecto does);
+  `pool_size` 10.
+- **Nested slugs** — `/:set/*rest` replaces `/:set/:seg` + `/:set/:variant/:slug`, so
+  `/example-component/2.x/features/basic` and nested doc-set-wide pages resolve.
+- **Bundle assets** — `/:set/_assets/*` and `/:set/:variant/_assets/*` serve `public.doc_asset`
+  with a whitelisted content type (`KeenDocs.Publish.AssetTypes`), `nosniff`, the sha as ETag (304
+  on match) and a `sandbox` CSP on SVG.
+- **Sidebar** — a nav leaf the reader's version doesn't have (and a section left empty) is hidden
+  instead of linking to a 404.
+- Tests: bundle validation (11), ingest against the DB (5), the upload API (5), the sidebar filter
+  (2) — 74 total; e2e 25/25.
+
 ### Added — database groundwork for publish/ingest (2026-11-28)
 
 - Regenerated `KeenDocs.Database` for keen-docs-database's publish write path: `ensure_doc_asset`,

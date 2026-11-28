@@ -1,0 +1,30 @@
+{
+  "name": "@keenmate/keendocs",
+  "version": "0.1.0",
+  "description": "CLI for validating, packing and publishing keen-docs content bundles",
+  "bin": {
+    "keendocs": "bin/keendocs.js"
+  },
+  "keywords": [
+    "keen-docs",
+    "docs",
+    "documentation",
+    "cli"
+  ],
+  "author": "KeenMate",
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "files": [
+    "bin/",
+    "lib/",
+    "README.md"
+  ],
+  "dependencies": {
+    "yazl": "^3.3.1"
+  }
+}

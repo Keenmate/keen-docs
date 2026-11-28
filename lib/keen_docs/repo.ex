@@ -35,6 +35,8 @@ defmodule KeenDocs.Repo do
           database: config[:database] || "keen_docs",
           name: __MODULE__,
           types: KeenDocs.PostgrexTypes,
+          # several requests at once, plus a publish holding one connection for its transaction
+          pool_size: config[:pool_size] || 10,
           after_connect: fn conn ->
             Postgrex.query!(
               conn,
@@ -49,9 +51,54 @@ defmodule KeenDocs.Repo do
     Postgrex.start_link(merged)
   end
 
+  # The connection of the transaction this process is running, if any. Set only for the
+  # duration of `transaction/1` and only for the calling process (the way Ecto scopes a
+  # transaction), so every generated `KeenDocs.Database` wrapper called inside the function
+  # joins the transaction without taking a connection argument. Not shared state: no other
+  # process (no other request) can see it.
+  @tx_key {__MODULE__, :transaction_conn}
+
   @doc "Run a query. Returns `{:ok, %Postgrex.Result{}} | {:error, %Postgrex.Error{}}`."
-  def query(sql, params \\ []), do: Postgrex.query(__MODULE__, sql, params)
+  def query(sql, params \\ []), do: Postgrex.query(conn(), sql, params)
 
   @doc "Run a query, raising on error."
-  def query!(sql, params \\ []), do: Postgrex.query!(__MODULE__, sql, params)
+  def query!(sql, params \\ []), do: Postgrex.query!(conn(), sql, params)
+
+  @doc """
+  Run `fun` inside one database transaction: every query it makes through this repo (including
+  the generated wrappers) uses the same connection. Returns `{:ok, value}` on commit, or
+  `{:error, reason}` when `fun` calls `rollback/1`; a raise rolls back and is re-raised.
+  A nested call joins the outer transaction.
+  """
+  def transaction(fun, opts \\ []) when is_function(fun, 0) do
+    case Process.get(@tx_key) do
+      nil ->
+        Postgrex.transaction(
+          __MODULE__,
+          fn conn ->
+            Process.put(@tx_key, conn)
+
+            try do
+              fun.()
+            after
+              Process.delete(@tx_key)
+            end
+          end,
+          Keyword.merge([timeout: 120_000], opts)
+        )
+
+      _conn ->
+        {:ok, fun.()}
+    end
+  end
+
+  @doc "Abort the current `transaction/1`, which then returns `{:error, reason}`."
+  def rollback(reason) do
+    case Process.get(@tx_key) do
+      nil -> raise "KeenDocs.Repo.rollback/1 called outside a transaction"
+      conn -> Postgrex.rollback(conn, reason)
+    end
+  end
+
+  defp conn, do: Process.get(@tx_key) || __MODULE__
 end

@@ -1,0 +1,18 @@
+{
+  "code": "example-component",
+  "title": "Example Component",
+  "kind": "component",
+  "description": "A small, complete content bundle: two version lines, nested slugs, shared pages, assets.",
+  "home": "index",
+  "packages": [{ "ecosystem": "npm", "name": "@keenmate/example-component", "primary": true }],
+  "defaultVariant": "2.x",
+  "variants": ["2.x", "1.x"],
+  "settings": {
+    "author": "KeenMate",
+    "repository": "https://github.com/keenmate/keen-docs",
+    "theme": { "accent": "#0f766e", "logo": "assets/logo.svg" },
+    "layout": { "container": "fluid", "content": "readable" },
+    "header_links": [{ "label": "GitHub", "url": "https://github.com/keenmate/keen-docs", "icon": "github" }],
+    "footer": { "copyright": "© KeenMate. MIT-licensed.", "links": [] }
+  }
+}

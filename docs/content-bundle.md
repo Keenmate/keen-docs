@@ -1,6 +1,8 @@
 # Content bundle — format, publish, ingest
 
-**Status: DRAFT — core decisions signed off (§6); not implemented.** Roadmap items 3–5 in
+**Status: implemented (2026-11-29)** — CLI in [`cli/`](../cli), server in `KeenDocs.Publish.*` +
+`KeenDocs.Web.PublishApi`, worked example in [`examples/example-component`](../examples/example-component).
+Roadmap items 3–5 in
 [`DESIGN.md §9`](../DESIGN.md). The reference target is `../web-multiselect-showcase` converted to
 keen-docs (see "Worked example" below).
 
@@ -156,8 +158,13 @@ keywords: [multiselect, badges]
 ### Assets
 
 Files under `assets/` (doc-set-wide or per-variant) are served at
-`/:set/_assets/<path>` and `/:set/:variant/_assets/<path>`, with content-type by extension. Pages
-reference them with relative paths (`assets/samples.js`), which the renderer resolves.
+`/:set/_assets/<path>` and `/:set/:variant/_assets/<path>`, with a content type from a fixed
+extension whitelist (`KeenDocs.Publish.AssetTypes` — images, json/csv/txt, js/css, fonts, pdf; any
+other type fails validation), `nosniff`, the blob sha as ETag, and SVGs under a `sandbox` CSP.
+Pages reference them by those absolute URLs for now
+(`/example-component/2.x/_assets/data/items.json`). **Not built yet:** resolving a relative
+`assets/…` reference against the page's own variant, so a page can be copied to the next line
+without editing its links.
 
 Stored in `public.doc_asset (doc_set_id, doc_variant_id null, path, content_sha → content_blob)`,
 so assets get the same per-file dedup as pages. Images, demo data, helper JS modules and the component's `custom-elements.json` all live
@@ -166,19 +173,33 @@ there.
 ## 2. Publish (CLI)
 
 ```
-keendocs validate                          check structure locally, no network
-keendocs publish [--target prod] [--variant 2.0.0] [--dry-run]
+keendocs validate [--dir <path>]                         check structure locally, no network
+keendocs pack [--variant 2.x] [--out <file>]             write the zip (dist/keendocs-<set>[-<variant>].zip)
+keendocs publish [--target local] [--variant 2.x] [--dry-run]
 ```
 
-1. Read `keendocs.json` (+ `.keendocs.json`), resolve the target and API key.
-2. Validate locally: JSON shapes, every `variants` folder exists, every nav `page` exists in at least
-   one variant, every page has a `title`.
-3. Pack a **zip** (as pure-admin-cli does with `archiver`): the `docs/` tree plus a generated
-   `manifest.json`: `{cliVersion, docSet, variants, files: {path: "sha256:<hex>"}, contentSha}` with a
-   rolled-up `contentSha` for the whole bundle and one per variant (sorted `path\0sha` lines, as in P4).
-4. `POST /api/doc-sets/upload` multipart (`bundle=@…zip`), `Authorization: Bearer <key>`,
+1. Read `keendocs.json` (+ `.keendocs.json`, + `~/.keendocs.json` beneath), resolve the target
+   (`--target` name or URL → `KEENDOCS_URL` → `defaultTarget`) and the API key (`--api-key` → the
+   target's `apiKey` → top-level `apiKey` → `KEENDOCS_API_KEY`).
+2. Validate locally, reporting every problem at once: JSON shapes, every `variants` folder exists,
+   every nav `page` exists in at least one variant on disk, every page has a `title`, slugs and asset
+   paths are safe. Unlisted variant folders are skipped (drafts); anything else unexpected is an error.
+3. Pack a **zip** (`yazl`, fixed entry timestamps — the same folder always packs to the same bytes):
+   the docs/ tree at the zip root plus a generated `manifest.json`:
+
+   ```json
+   { "format": 1, "cliVersion": "0.1.0", "docSet": "example-component", "variants": ["2.x", "1.x"],
+     "files": { "2.x/index.md": "sha256:<hex>", "…": "…" },
+     "contentSha": "sha256:<hex>",
+     "variantShas": { "2.x": "sha256:<hex>", "1.x": "sha256:<hex>", "shared": "sha256:<hex>" } }
+   ```
+
+   A rolled-up sha is sha256 over the `<path>\0sha256:<hex>` lines of its files, sorted by path
+   (byte order) and joined with `\n`: `contentSha` over every file but the manifest, `variantShas.<v>`
+   over the files under `<v>/` (and `shared/`).
+4. `POST /api/doc-sets/upload` multipart, the zip in field `bundle`, `Authorization: Bearer <key>`,
    `X-Keendocs-Cli-Version`.
-5. Print the per-variant verdict.
+5. Print the per-variant verdict and counts; exit non-zero on any 4xx/5xx.
 
 `--variant 2.0.0` publishes the doc set files plus only that line, so releasing a patch never touches
 the other lines.
@@ -187,28 +208,41 @@ the other lines.
 
 `POST /api/doc-sets/upload`:
 
-- `401` for a bad key; `426 {message, minVersion}` for an outdated CLI; `422 {errors: [...]}` for a
-  bundle that fails validation (nothing written).
-- `?dryRun=1` runs everything except the commit, and returns what would change.
+- `401 {error}` for a missing or wrong key (`config :keen_docs, KeenDocs.Publish, api_keys:`; the
+  `FILL_ME_UP` sentinel is never accepted); `426 {error, minVersion}` for an outdated CLI;
+  `422 {errors: [...]}` for a bundle that fails validation or ingest (nothing written);
+  `400` when the `bundle` field is missing.
+- `?dryRun=1` runs the whole ingest and rolls back, so the report is exactly what a publish would do.
 
-Pipeline, **in one DB transaction** (all or nothing):
+`KeenDocs.Publish.Bundle.open/1` (pure — no DB, no disk) does the §5 checks: zip entries listed
+before extraction, files extracted in memory, every sha and both rolled-up shas verified against the
+manifest, strict JSON shapes, the settings whitelist, URL schemes, and every page parsed and
+**rendered** with `KeenMarkdown.render` so a broken page never goes live.
 
-1. Unzip in memory; verify every file against `manifest.json`.
-2. Bundle `contentSha` equals what is stored → `unchanged`, done. Per variant, the same check against
-   `doc_variant.content_sha` skips unchanged lines.
-3. Validate on the server: parse front matter, **render every page** with `KeenMarkdown.render` to
-   catch broken directives before they go live (rendering is deterministic, so this is safe), and check
-   nav targets.
-4. Write: `ensure_doc_set` → `ensure_doc_set_package` → per changed variant `ensure_doc_variant` →
-   `ensure_document` per page → `ensure_doc_asset` per asset → nav.
+`KeenDocs.Publish.Ingest.run/2` then writes it **in one DB transaction** (`KeenDocs.Repo.transaction/1`):
+
+1. `ensure_doc_set` (identity + settings) and `ensure_doc_set_package` per package.
+2. Set-wide `assets/`, then `shared/` (the hidden `shared` variant), then each bundled variant
+   (`ensure_doc_variant` with its expanded `appliesTo`, the default flag, and its `variantShas` entry
+   as `content_sha`). Pages and assets are diffed by sha against `list_documents` / `list_doc_assets`:
+   an unchanged sha writes nothing, a new or changed one is ensured.
+3. If the default variant isn't in this bundle (a `--variant` publish), it must already exist; it
+   keeps the default flag.
+4. Nav: every `page` leaf must exist once the bundle is written (a `shared:` leaf in shared/, any
+   other in some variant — including lines published earlier), else the whole publish rolls back
+   with a 422. The nav is rewritten only when it differs.
 5. **Prune.** A published variant is authoritative: pages and assets in the DB but not in the bundle
    are deleted. Variants not in the bundle are left alone. The nav is replaced as a whole.
    (`delete_document` / `delete_doc_asset` / `delete_doc_nav`, diffed against `list_documents` /
    `list_doc_assets`.) Blobs are never deleted at ingest
    (other variants may share them); `delete_unreferenced_content_blobs` is a separate maintenance job.
 
-Response: `200 {verdict: "updated"|"unchanged", variants: {"2.0.0": {verdict, pages: {stored,
-deduped, removed}, assets: {…}}}}`.
+Response: `200 {verdict: "updated"|"unchanged", dry_run, doc_set, assets: {stored, unchanged,
+removed}, shared: {verdict, pages}, variants: {"2.x": {verdict, pages: {stored, unchanged, removed},
+assets: {…}}}, nav: {nodes, changed}}`.
+
+The sidebar hides a nav leaf the reader's version doesn't have (and a section left empty by that),
+so one nav can describe several lines whose page sets differ.
 
 Auth for now is one configured API key (as in P4). Per-doc-set keys and the `auth.*` permission +
 `public.journal` audit come with auth (DESIGN §8).

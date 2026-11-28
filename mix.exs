@@ -7,9 +7,14 @@ defmodule KeenDocs.MixProject do
       version: "0.1.0",
       elixir: "~> 1.15",
       start_permanent: Mix.env() == :prod,
+      elixirc_paths: elixirc_paths(Mix.env()),
       deps: deps()
     ]
   end
+
+  # test/support holds test-only helpers (e.g. KeenDocs.BundleFixture packs a content bundle).
+  defp elixirc_paths(:test), do: ["lib", "test/support"]
+  defp elixirc_paths(_), do: ["lib"]
 
   def application do
     [extra_applications: [:logger], mod: {KeenDocs.Application, []}]

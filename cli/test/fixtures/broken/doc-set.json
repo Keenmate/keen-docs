@@ -1,0 +1,6 @@
+{
+  "code": "Bad Code",
+  "title": "Broken",
+  "defaultVariant": "9.9.9",
+  "variants": ["1.0.0", "2.0.0"]
+}

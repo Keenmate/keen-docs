@@ -1,0 +1,10 @@
+[
+  { "section": "Project", "items": [
+    { "label": "Overview", "page": "index" },
+    { "label": "Changelog", "page": "shared:changelog" }
+  ]},
+  { "section": "Features", "items": [
+    { "label": "Basic usage", "page": "features/basic" }
+  ]},
+  { "label": "GitHub", "url": "https://github.com/keenmate/web-multiselect" }
+]

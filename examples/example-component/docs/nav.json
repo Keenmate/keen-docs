@@ -1,0 +1,11 @@
+[
+  { "section": "Project", "items": [
+    { "label": "Overview", "page": "index" },
+    { "label": "Changelog", "page": "shared:changelog" },
+    { "label": "Source ↗", "url": "https://github.com/keenmate/keen-docs" }
+  ]},
+  { "section": "Features", "items": [
+    { "label": "Basic usage", "page": "features/basic" },
+    { "label": "Data loading", "page": "features/data" }
+  ]}
+]

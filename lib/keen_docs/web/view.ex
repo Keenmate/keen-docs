@@ -351,8 +351,10 @@ defmodule KeenDocs.Web.View do
   doc-set-wide 'shared' page) and its URL then honours THAT variant's `show_in_path`, so a
   shared page lands at `/set/slug` while a versioned page keeps its version segment.
   `active_slug` marks the current page. `variants` is the full `list_doc_variants` result.
+  `pages` (a MapSet of `{variant_code, slug}`), when given, drops the page leaves this version
+  doesn't have — and a section left empty by that — so the sidebar never links to a 404.
   """
-  def sidebar_html(set, nav_rows, active_variant, active_slug, variants, docset \\ nil, reader_theme \\ nil) do
+  def sidebar_html(set, nav_rows, active_variant, active_slug, variants, docset \\ nil, reader_theme \\ nil, pages \\ nil) do
     vmap = Map.new(variants, &{&1.code, &1.show_in_path})
     # Un-pinned (versioned) leaves render under the active version — but when you're on a
     # doc-set-wide page (a hidden variant), they fall back to the DEFAULT version, not this
@@ -361,6 +363,7 @@ defmodule KeenDocs.Web.View do
       if Map.get(vmap, active_variant) == true, do: active_variant, else: default_version(variants)
 
     selector = version_selector(set, variants, active_variant, active_slug, render_block(docset, reader_theme)["versionControl"])
+    nav_rows = visible_nav(nav_rows, pages, base_variant)
 
     items =
       Enum.map_join(nav_rows, "", fn n ->
@@ -394,6 +397,26 @@ defmodule KeenDocs.Web.View do
     # the version switcher + this doc set's own nav.
     if selector == "" and nav == "", do: "", else: selector <> nav
   end
+
+  defp visible_nav(rows, nil, _base_variant), do: rows
+
+  defp visible_nav(rows, pages, base_variant) do
+    rows
+    |> Enum.reject(&(&1.slug && not MapSet.member?(pages, {&1.variant_code || base_variant, &1.slug})))
+    |> drop_empty_sections()
+  end
+
+  # A section whose next row isn't one of its children (a deeper level) has nothing left to group.
+  defp drop_empty_sections([]), do: []
+
+  defp drop_empty_sections([%{is_section: true} = s | rest]) do
+    case drop_empty_sections(rest) do
+      [next | _] = kept when next.level > s.level -> [s | kept]
+      kept -> kept
+    end
+  end
+
+  defp drop_empty_sections([row | rest]), do: [row | drop_empty_sections(rest)]
 
   # The default version variant code (a shown-in-path variant): is_default first, else the first.
   defp default_version(variants) do
