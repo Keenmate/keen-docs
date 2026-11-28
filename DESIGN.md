@@ -552,6 +552,7 @@ All planned POCs are proven.
    HEEx/LiveView template.
 2. **Tabbed code** (`:::code{tabs}` + per-tab markers, see §7) to replace the POC's `<details>` source view.
 3. **Content bundle + manifest format** (folder-per-version) — the unit `keendocs publish` ships and the app ingests.
+   Draft, core decisions signed off: [`docs/content-bundle.md`](./docs/content-bundle.md).
 4. **`keendocs` CLI** (Node) — `publish` (pack + upload) mirroring `pure-admin-cli`; `init`/`dev` later.
 5. **Ingestion + storage** — upload endpoint, content-hash dedup, Postgres + fulltext.
 6. **Domain-scoped routing** — hub vs single-package views from one app.
