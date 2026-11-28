@@ -1,6 +1,6 @@
 {
   "version": "v0.8.0-rc.4",
-  "time": "2026-08-04T16:55:01.0101932+02:00",
+  "time": "2026-09-24T14:39:48.245695844Z",
   "routines": [
     {
       "RowNumber": 1,
@@ -1579,7 +1579,7 @@
       "DataType": "record",
       "UdtTypeScheme": "pg_catalog",
       "UdtTypeName": "record",
-      "ParamCount": 10,
+      "ParamCount": 11,
       "FuncType": "function",
       "InParameters": [
         {
@@ -1661,6 +1661,14 @@
           "Name": "__has_children",
           "Mode": "OUT",
           "UDTName": "bool",
+          "IsNullable": false,
+          "IsOptional": false
+        },
+        {
+          "OrdinalPosition": 11,
+          "Name": "__sort_order",
+          "Mode": "OUT",
+          "UDTName": "int4",
           "IsNullable": false,
           "IsOptional": false
         }

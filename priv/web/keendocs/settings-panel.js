@@ -2,16 +2,19 @@
  * keen-docs settings panel
  *
  * A floating offcanvas drawer (keen-docs' own `.kd-settings-panel` chrome, styled by keendocs-components.css) that
- * drives the reader-facing preferences keen-docs actually supports: appearance (light/dark/auto),
- * font size, font family, and the sidebar (docked/hidden + drag-to-resize). All state persists to
- * localStorage under `kd-*` keys and is applied WITHOUT a reload.
+ * drives the reader-facing preferences keen-docs actually supports: theme, appearance
+ * (light/dark/auto), font size, font family, and the sidebar (docked/hidden + drag-to-resize). Those
+ * persist to localStorage under `kd-*` keys and apply WITHOUT a reload — except the THEME, which is a
+ * `kd-theme` COOKIE plus a reload: a theme also carries a server-side render contract (layout, TOC,
+ * mode lock), so the server must re-render the page for colours and layout to stay consistent.
  *
  * Split of responsibilities: mode + font-size are restored PRE-PAINT by the inline head script
  * (both toggle a class on <html>, so restoring them late would reflow) — this script only reflects
  * them into the controls. Font-family and the sidebar states are restored here.
  *
- * This is keen-docs' own script (its control set differs from pure-admin's demo panel — no theme
- * manifests, container width, RTL or profile options), so it is NOT vendored from pure-admin.
+ * This is keen-docs' own script (its control set differs from pure-admin's demo panel — the theme
+ * list is server-rendered rather than fetched from manifests, and there are no container width, RTL
+ * or profile options), so it is NOT vendored from pure-admin.
  */
 (function () {
   'use strict';
@@ -51,6 +54,15 @@
     }
   }
 
+  // The theme choice is a cookie, not localStorage: the SERVER reads it to pick the theme. One year,
+  // site-wide, never sent cross-site. "" (follow the site) deletes it.
+  var THEME_COOKIE = 'kd-theme';
+  function setThemeCookie(val) {
+    document.cookie = val
+      ? THEME_COOKIE + '=' + encodeURIComponent(val) + '; path=/; max-age=31536000; SameSite=Lax'
+      : THEME_COOKIE + '=; path=/; max-age=0; SameSite=Lax';
+  }
+
   function ready(fn) {
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fn);
     else fn();
@@ -63,6 +75,7 @@
     var html = document.documentElement;
     var body = document.body;
     var toggle = document.getElementById('kdSettingsToggle');
+    var themeSel = document.getElementById('kdThemeSelector');
     var modeSel = document.getElementById('kdModeSelector');
     var fontSizeSel = document.getElementById('kdFontSizeSelector');
     var fontFamilySel = document.getElementById('kdFontFamilySelector');
@@ -72,22 +85,68 @@
     var sidebar = document.querySelector('.pc-layout__sidebar');
 
     // ── open / close ────────────────────────────────────────────────────────
+    // A NON-modal pureCss.overlay layer: Esc and an outside press close it, the gear tab gets
+    // aria-expanded + focus back, but the page is NOT scroll-locked — the reader watches the page
+    // restyle while changing settings. The gear tab is inside the panel, so pressing it while open
+    // is an inside press and its click closes it. keen-docs only owns the open class (in onClose).
+    // Without pure-css the plain class toggle remains (no Esc / outside close).
+    function openPanel() {
+      panel.classList.add('kd-settings-panel--open');
+      var ov = window.pureCss && pureCss.overlay;
+      if (ov) {
+        ov.open(panel, {
+          trigger: toggle,
+          onClose: function () {
+            panel.classList.remove('kd-settings-panel--open');
+          }
+        });
+      }
+    }
+    function closePanel() {
+      var ov = window.pureCss && pureCss.overlay;
+      if (ov && ov.close(panel)) return;
+      panel.classList.remove('kd-settings-panel--open');
+    }
     if (toggle) {
-      toggle.addEventListener('click', function (e) {
-        e.stopPropagation();
-        panel.classList.toggle('kd-settings-panel--open');
+      toggle.addEventListener('click', function () {
+        if (panel.classList.contains('kd-settings-panel--open')) closePanel();
+        else openPanel();
       });
     }
-    // Dismiss on an outside click (the toggle's stopPropagation keeps its own click from closing it).
-    document.addEventListener('click', function (e) {
-      if (panel.classList.contains('kd-settings-panel--open') && !panel.contains(e.target)) {
-        panel.classList.remove('kd-settings-panel--open');
-      }
-    });
+
+    // ── theme (server-resolved: cookie + reload) ────────────────────────────────
+    // The select is server-rendered with the current choice already selected, so there is nothing
+    // to reflect — only write the cookie and let the server re-render.
+    if (themeSel) {
+      themeSel.addEventListener('change', function () {
+        setThemeCookie(themeSel.value);
+        location.reload();
+      });
+    }
 
     // ── appearance (light / dark / auto) ──────────────────────────────────────
     // Shares the `kd-mode` key + `pc-mode-dark` class with the header toggle button and the
     // pre-paint head script. Restored pre-paint; here we only reflect + apply on change.
+    // `auto` means "follow the OS, live". pureCss.colorScheme is the single owner of the
+    // prefers-color-scheme watcher — read it rather than opening a second matchMedia here.
+    function osPrefersDark() {
+      return window.pureCss && pureCss.colorScheme
+        ? pureCss.colorScheme.mode === 'dark'
+        : matchMedia('(prefers-color-scheme:dark)').matches;
+    }
+    function applyAutoMode() {
+      html.classList.toggle('pc-mode-dark', osPrefersDark());
+    }
+    // Re-apply whenever the OS flips, but only while no explicit choice is stored — a stored
+    // light/dark must survive an OS change. A mode-locked theme (data-kd-mode-lock, stamped
+    // server-side) has no auto mode at all, so it never follows the OS.
+    var modeLocked = html.hasAttribute('data-kd-mode-lock');
+    if (!modeLocked && window.pureCss && pureCss.events) {
+      pureCss.events.on('colorscheme:change', function () {
+        if (!get('kd-mode')) applyAutoMode();
+      });
+    }
+
     if (modeSel) {
       modeSel.value = get('kd-mode') || 'auto';
       modeSel.addEventListener('change', function () {
@@ -100,7 +159,7 @@
           store('kd-mode', 'light');
         } else {
           drop('kd-mode');
-          html.classList.toggle('pc-mode-dark', matchMedia('(prefers-color-scheme:dark)').matches);
+          applyAutoMode();
         }
       });
     }
@@ -191,6 +250,7 @@
     if (resetBtn) {
       resetBtn.addEventListener('click', function () {
         ['kd-mode', 'kd-font-size', 'kd-font-family', 'kd-sidebar-hidden', 'kd-sidebar-resizable', 'sidebar-width'].forEach(drop);
+        setThemeCookie('');
         var sr = sidebarResize();
         if (sr && sr.reset) sr.reset();
         location.reload();

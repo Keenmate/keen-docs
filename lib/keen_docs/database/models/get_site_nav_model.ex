@@ -15,10 +15,11 @@ defmodule KeenDocs.Database.Models.GetSiteNavModel do
     doc_set_code: String.t(),
     url: String.t(),
     is_section: boolean(),
-    has_children: boolean()
+    has_children: boolean(),
+    sort_order: integer()
   }
 
-  @fields [:level, :node_path, :label, :full_title, :slug, :doc_set_code, :url, :is_section, :has_children]
+  @fields [:level, :node_path, :label, :full_title, :slug, :doc_set_code, :url, :is_section, :has_children, :sort_order]
 
   @enforce_keys @fields
   defstruct @fields

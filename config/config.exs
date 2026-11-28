@@ -25,13 +25,13 @@ config :keen_markdown,
   # default BEM `km-*`. See `KeenDocs.Markup`.
   profile: KeenDocs.Markup
 
-# The presentation THEME — now a NAMED render CONTRACT (keen-docs-native layout config:
-# hero / breadcrumbs / TOC placement / region toggles / navbar composition), NOT a CSS bundle.
-# keen-docs styles the pc-* app shell + its own kd-* components itself on @keenmate/pure-css (no
-# pure-admin dependency). Resolution mirrors the profile pattern: this ONE global default, overridable
-# per doc_set via `settings["theme"]["id"]` (the same settings.theme map also carries a per-doc_set
-# accent/vars micro-override). The id selects a `themes.<id>.keendocs` block in keendocs.json;
-# nil / "none" / an unknown id → the baseline render contract. See `KeenDocs.Themes`.
+# The presentation THEME — an installed package from ../keen-docs-themes (declared in keendocs.json,
+# per-machine `path:` overrides in the gitignored .keendocs.json — pure-admin's pureadmin.json model).
+# Its theme.json carries both halves: dist/<id>.css (--base-*/--pc-* tokens linked after pure-css)
+# and a `keendocs` render-contract block (hero / TOC / regions / navbar composition). This ONE global
+# default is overridable per doc_set via `settings["theme"]["id"]` (the same settings.theme map also
+# carries a per-doc_set accent/vars micro-override). nil / "none" / an undeclared or unresolvable id →
+# the pure-css baseline + default render contract. See `KeenDocs.Themes`.
 config :keen_docs, :theme, "none"
 
 # keen-phoenix-svelte islands mounted by `:::app`. `base_path` mirrors
@@ -44,13 +44,17 @@ config :keen_docs, KeenDocs.Extensions.App,
   context: %{site: "keen-docs harness"},
   runtime: "/apps_runtime.js"
 
-# DB connection for KeenDocs.Repo (raw Postgrex — no Ecto). Targets the `keen_docs`
-# database built by debee in ../keen-docs-database; mirrors the db-gen connection in
-# .local.db-gen.json (role name == password == "keen_docs"). Dev-targeting for now —
-# move to env-specific config (dev/runtime) when the app is Phoenix-ified.
-config :keen_docs, KeenDocs.Repo,
-  hostname: "db-01.km8.local",
-  port: 5432,
-  username: "keen_docs",
-  password: "keen_docs",
-  database: "keen_docs"
+# ── config layering (Bliss four-tier) ────────────────────────────────────────
+# 1. this file            — cross-environment defaults (checked in)
+# 2. <env>.exs            — what differs per environment, same for everyone (checked in)
+# 3. .local.exs           — per-developer, EVERY environment (gitignored)
+# 4. <env>.local.exs      — per-developer, ONE environment (gitignored, the common shape)
+#
+# The `File.regular?/1` guards mean a missing override is silent, so a fresh clone boots with
+# no .local.exs present. Put machine-specific values (your local Postgres, a path: dep) in a
+# .local.exs — NOT here, and not in <env>.exs, where they would force every other developer to
+# either share your value or override it.
+import_config "#{config_env()}.exs"
+
+File.regular?("config/.local.exs") && import_config(".local.exs")
+File.regular?("config/#{config_env()}.local.exs") && import_config("#{config_env()}.local.exs")

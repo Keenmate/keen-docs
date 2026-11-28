@@ -31,6 +31,9 @@
  *                               resolves to the nearest ancestor's
  *                               data-pc-fit-default-priority, else
  *                               pureCss.config.fit.defaultPriority, else 0.
+ *   data-pc-fit-group="name"  — slots sharing a name degrade TOGETHER, in one
+ *                               step (a pager's First + Last, mirrored toolbar
+ *                               ends) so a pair never ends up lopsided.
  *   data-pc-fit-step="0"      — on a `steps` slot's DIRECT children; 0 = largest
  *                               / the default. Numbers, ascending = smaller.
  *   data-pc-fit-target="sidebar"       — (relocate) which sink places the slot.
@@ -169,6 +172,7 @@
       strategy: strategy,
       target: target,          // relocate: name of the destination sink
       priority: resolvePriority(el, container),
+      group: el.getAttribute('data-pc-fit-group') || null,   // degrade together
       steps: steps,
       domIndex: 0,   // assigned after the document-order sort below
       state: 0,      // current degradation level
@@ -406,6 +410,19 @@
   // One trigger (pinned in the container, ignored by fit) + one panel (on body)
   // per container, created lazily and hidden when empty.
   var flyouts = [];
+
+  // A fit menu (the "•••" flyout, the navbar More menu) opens through
+  // pureCss.menus.open: a non-modal overlay layer in group 'menu' (one menu open,
+  // Esc / outside presses / aria-expanded / focus return, lifted above the panel
+  // or modal it was opened from), at the trigger's bottom-end, inside an open
+  // modal <dialog> when the trigger is in one. Without Floating UI `fallbackPlace`
+  // pins it under the trigger's end edge.
+  function openMenuLayer(panel, trigger, onClose, fallbackPlace) {
+    window.pureCss.menus.open(panel, trigger, {
+      placement: 'bottom-end', portal: true, place: fallbackPlace, onClose: onClose
+    });
+  }
+
   function flyoutFor(container) {
     for (var i = 0; i < flyouts.length; i++) if (flyouts[i].container === container) return flyouts[i];
     var trigger = document.createElement('button');
@@ -425,18 +442,13 @@
       panel.style.left = 'auto';
       panel.style.right = Math.max(4, window.innerWidth - r.right) + 'px';
     }
-    function close() { panel.classList.remove('pc-fit-flyout__panel--open'); trigger.setAttribute('aria-expanded', 'false'); }
-    function open() { reposition(); panel.classList.add('pc-fit-flyout__panel--open'); trigger.setAttribute('aria-expanded', 'true'); }
-    trigger.addEventListener('click', function (e) {
-      e.stopPropagation();
-      if (panel.classList.contains('pc-fit-flyout__panel--open')) close(); else open();
-    });
-    document.addEventListener('click', function (e) {
-      if (e.target !== trigger && !trigger.contains(e.target) && !panel.contains(e.target)) close();
-    });
-    window.addEventListener('resize', function () {
-      if (panel.classList.contains('pc-fit-flyout__panel--open')) reposition();
-    });
+    function isOpen() { return panel.classList.contains('pc-fit-flyout__panel--open'); }
+    function close() { window.pureCss.overlay.close(panel, 'api'); }
+    function open() {
+      panel.classList.add('pc-fit-flyout__panel--open');
+      openMenuLayer(panel, trigger, function () { panel.classList.remove('pc-fit-flyout__panel--open'); }, reposition);
+    }
+    trigger.addEventListener('click', function () { if (isOpen()) close(); else open(); });
     f.close = close;
     container.appendChild(trigger);
     document.body.appendChild(panel);
@@ -469,13 +481,21 @@
   // content makes it grow and read *wider*, which would make the engine fight
   // itself and over-degrade. For those, sum the children instead; for fixed
   // sections (flex-grow:0) scrollWidth already equals content.
+  // Out-of-flow children (absolute/fixed) take no row space — and an inset
+  // one stretches WITH the section, which is the same inflation trap — so
+  // they're skipped. A growing section is never narrower than its own
+  // min-width (e.g. a slider whose only child is an absolute rail).
   function contentWidth(el) {
-    if (parseFloat(getComputedStyle(el).flexGrow) > 0) {
+    var cs = getComputedStyle(el);
+    if (parseFloat(cs.flexGrow) > 0) {
       var w = 0, kids = el.children;
       for (var i = 0; i < kids.length; i++) {
-        if (getComputedStyle(kids[i]).display !== 'none') w += kids[i].scrollWidth;
+        var kcs = getComputedStyle(kids[i]);
+        if (kcs.display === 'none') continue;
+        if (kcs.position === 'absolute' || kcs.position === 'fixed') continue;
+        w += kids[i].scrollWidth;
       }
-      return w;
+      return Math.max(w, parseFloat(cs.minWidth) || 0);
     }
     return el.scrollWidth;
   }
@@ -524,6 +544,17 @@
       if (!s) break; // nothing left to give
       s.state += 1;
       applyMeasureState(s);
+      // Group mates follow in the same step (e.g. a pager's First + Last), so
+      // a mirrored pair never ends up lopsided.
+      if (s.group) {
+        for (var g = 0; g < slots.length; g++) {
+          var t = slots[g];
+          if (t !== s && t.group === s.group && t.state < Math.min(s.state, t.maxState)) {
+            t.state = Math.min(s.state, t.maxState);
+            applyMeasureState(t);
+          }
+        }
+      }
     }
 
     reconcileRelocate(entry, container, slots);
@@ -613,8 +644,10 @@
     moreLink.className = 'pc-navmenu__link';
     moreLink.setAttribute('aria-haspopup', 'true');
     moreLink.setAttribute('aria-expanded', 'false');
+    // Empty span — the glyph is painted by CSS (--base-icon-chevron mask). No
+    // text char (the old "›" rendered inconsistently and would double up on the mask).
     moreLink.innerHTML = navEscapeHtml(moreLabel) +
-      ' <span class="pc-navmenu__more-chevron" aria-hidden="true">›</span>';
+      ' <span class="pc-navmenu__more-chevron" aria-hidden="true"></span>';
     moreLi.appendChild(moreLink);
     ul.appendChild(moreLi);
     moreLi.style.display = 'none';
@@ -634,28 +667,16 @@
     function isOpen() { return menu.classList.contains('pc-navmenu__more-menu--open'); }
     function openMenu() {
       if (menu.children.length === 0) return;
-      position();
       menu.classList.add('pc-navmenu__more-menu--open');
       moreLi.classList.add('is-open');
-      moreLink.setAttribute('aria-expanded', 'true');
-      window.addEventListener('scroll', position, true);
-      window.addEventListener('resize', position);
-      setTimeout(function () { document.addEventListener('mousedown', onDocClick); }, 0);
+      openMenuLayer(menu, moreLink, function () {
+        menu.classList.remove('pc-navmenu__more-menu--open');
+        moreLi.classList.remove('is-open');
+      }, position);
     }
-    function closeMenu() {
-      menu.classList.remove('pc-navmenu__more-menu--open');
-      moreLi.classList.remove('is-open');
-      moreLink.setAttribute('aria-expanded', 'false');
-      window.removeEventListener('scroll', position, true);
-      window.removeEventListener('resize', position);
-      document.removeEventListener('mousedown', onDocClick);
-    }
-    function onDocClick(e) {
-      if (menu.contains(e.target) || moreLi.contains(e.target)) return;
-      closeMenu();
-    }
+    function closeMenu() { window.pureCss.overlay.close(menu, 'api'); }
     moreLink.addEventListener('click', function (e) {
-      e.preventDefault(); e.stopPropagation();
+      e.preventDefault();
       if (isOpen()) closeMenu(); else openMenu();
     });
     menu.addEventListener('click', function (e) {
@@ -736,8 +757,9 @@
       btn.type = 'button';
       btn.className = 'pc-sidebar__toggle';
       btn.setAttribute('aria-expanded', active ? 'true' : 'false');
+      // Empty chevron span — glyph painted by CSS (--base-icon-chevron mask).
       btn.innerHTML = iconHtml(icon) + labelHtml(text) +
-        '<span class="pc-sidebar__chevron" aria-hidden="true">›</span>';
+        '<span class="pc-sidebar__chevron" aria-hidden="true"></span>';
       li.appendChild(btn);
       var submenu = document.createElement('ul');
       submenu.className = 'pc-sidebar__submenu' + (active ? ' pc-sidebar__submenu--open' : '');

@@ -206,10 +206,23 @@ keen-docs is a **`@keenmate/pure-css`-only** consumer — **no pure-admin depend
 the whole app shell (navbar/sidebar/layout/footer, `pc-*`) + a dependency-free JS runtime ship in the
 foundation; keen-docs links the one `pure-css.css` bundle, vendors the runtime, and styles the shell
 plus its OWN chrome components (`kd-*`, `priv/web/keendocs-components.css`) itself. A keen-docs "theme"
-is therefore now **purely a declarative render contract** — no CSS bundle. The pure-admin theme
-*stylesheet* bundles (and the standalone/overlay delivery split) were dropped. Selection:
-`config :keen_docs, :theme` + per-doc_set `settings.theme.id`, resolving a `themes.<id>.keendocs` block
-in `keendocs.json`.
+is a package from **`../keen-docs-themes`** whose `theme.json` carries two halves: a **token file**
+(`dist/<id>.css` — `--base-*`/`--pc-*` only, linked right after `pure-css.css`, never a framework copy)
+and a **`keendocs` render-contract block**. Installation mirrors pure-admin's `pureadmin.json` model:
+`keendocs.json` declares the themes (`{}` → the `themes/<id>` snapshot from `make themes-install`,
+`{"path": …}` → served in place), the gitignored `.keendocs.json` overrides per machine (a `path:` to
+the sibling checkout), and the router serves `/themes/<id>/dist/…` + `/themes/<id>/assets/…`. A theme
+that ships CSS **owns its modes** — keen-docs' built-in dark palette applies only to themeless pages,
+and a single-mode theme (`theme.json` declares one mode) **locks** it: stamped server-side, mode
+controls dropped.
+Selection (`Themes.resolve/2`): the **reader's** choice — the settings panel's Theme select, stored
+as a `kd-theme` cookie (`"none"` = baseline) — beats the **site's** (`settings.theme.id`, else
+`config :keen_docs, :theme`); only declared ids resolve, so a stale/forged cookie falls through.
+Switching is a cookie + reload, not a client-side `<link>` swap like pure-admin's: a keen-docs theme
+also carries a server-side render contract and may lock the mode, so only a server render keeps
+colours and layout consistent. Pages therefore vary on the cookie (`vary: cookie`). The site's
+`settings.theme.accent`/`vars` micro-override layers on top of the site's theme and is dropped when
+the reader overrides it.
 
 The **render layer** (`keendocs` block in `keendocs.json`, interpreted by `View.layout/3`, contract v1.0,
 deep-merged defaults) is declarative and bounded — no theme code, preserving the RCE-safe invariant above.

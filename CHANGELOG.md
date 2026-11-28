@@ -6,6 +6,173 @@ everything lives under Unreleased until the first tagged version.
 
 ## [Unreleased]
 
+### Added — browser e2e suite (Playwright, 2026-11-28)
+
+- **`e2e/`** — 25 specs over the real harness (`/web-multiselect`, seeded DB): pure-css script order
+  and runtime, the mobile drawer (open / Esc / scrim / toggle / breakpoint close, scroll lock, focus
+  return), the More menu (placement, Esc, outside click), fit shedding, search relocation, and the
+  settings / profile panels. Every test also fails on a page error, console error or a 4xx/5xx script
+  or stylesheet. pure-css' own behaviour stays covered by `../pure-css/e2e`.
+- `package.json` (test runner only) + `playwright.config.ts`; `make e2e-install` / `e2e` / `e2e-ui`.
+  Reuses a server on :4000, else starts `mix run --no-halt`. `E2E_CHANNEL=chrome` runs on the system
+  Chrome.
+
+### Changed — settings and profile panels are pureCss.overlay layers
+
+- **Esc now closes the settings and profile panels** (it didn't before), and both get
+  `aria-expanded` and focus return from the overlay stack. Settings is non-modal (no scroll lock);
+  profile is modal (shared scroll lock + Tab trap).
+- **Profile panel JS moved out of View's inline script** into `priv/web/keendocs/profile-panel.js`;
+  the `kd-scroll-lock` class is gone (the shared pure-css lock replaces it).
+- **The settings gear tab hides** while the mobile drawer or the profile panel is open (it floated over
+  their scrims at z-index 9000).
+
+### Changed — re-vendored @keenmate/pure-css 2.0.0-rc05 (local build, 2026-11-28)
+
+- **Vendored from `../pure-css` 2.0.0-rc05** (mirrors base-css-variables 2.1.0, synced with
+  web-components-core rc26): overlay stack, `pureCss.menus`, `viewport.breakpoint`, iOS-safe scroll
+  lock shared with the web components, `[hidden]` always hides, blue-500 default primary.
+- **New vendored JS:** `floating-ui.min.js` (+ LICENSE, flattened from pure-css' `src/js/vendor/`),
+  `position.js`, `sidebar-drawer.js`; `make vendor-css` / `vendor-css-npm` copy them, `View` loads
+  them in pure-css' order.
+- **Mobile sidebar is pure-css' `sidebarDrawer`.** `kdToggleSidebar()` now just calls it; the
+  hand-rolled `viewport:resize` normalizer and bare-body click listener are gone (the drawer adds
+  scroll-lock, Esc, `aria-expanded` and focus return).
+- `--pc-mobile-breakpoint` references → `--pc-breakpoint-mobile` (deprecated upstream in rc05).
+
+### Added — reader theme picker in the settings panel (2026-10-05)
+
+The settings panel gets a **Theme** select, like keen-pure-admin's — but server-resolved.
+
+- **Options** are server-rendered from the installed themes' `theme.json` names (no manifests
+  endpoint): *Site default (<the site's theme>)*, *Baseline*, then each theme. Omitted when no theme
+  is installed.
+- **Storage is a `kd-theme` cookie + reload**, not a client-side `<link>` swap: a keen-docs theme
+  also carries a render contract (TOC rail, header composition) and may lock the mode, which only a
+  server render can apply consistently. *Site default* deletes the cookie; *Reset to defaults* clears
+  it too.
+- **Resolution** (`Themes.resolve/2`): reader `"none"` → baseline; reader `<id>` → that theme if
+  declared and resolvable, else ignored; otherwise the doc set's / config's theme.
+  `Themes.reader_override?/1` drops the doc set's `accent`/`vars` micro-override when the reader
+  chose, so a picked theme renders as designed. `Themes.choices/0` feeds the select.
+- **Router**: a `put_reader_theme` plug reads the cookie into `conn.assigns`; every page now goes
+  through `page/4`, which passes it to `View.layout/3` as `:reader_theme` (explicit, request-scoped)
+  and sets `vary: cookie`. `View.sidebar_html` takes it too (the version control reads the render
+  contract).
+- Verified in Chrome (Playwright): pick → cookie → reload → themed, persists across pages,
+  Baseline / Site default / Reset all behave, no page errors. 5 new tests (46 total).
+
+### Changed — vendored @keenmate/pure-css 1.0.6 → 1.2.0 (local build) (2026-10-05)
+
+Re-vendored from the `../pure-css` working copy with `make vendor-css` — 1.2.0 is not on npm yet
+(latest published is 1.1.1), so `PURE_CSS_VERSION` (the `vendor-css-npm` pin) stays at 1.0.6 until it
+ships; bump it then and re-vendor from the registry.
+
+- **1.2.0 — palette + neutral-text utilities** now come with the bundle: `.bg-color-N`,
+  `.border-color-N`, `.text-on-color-N`, `.surface-color-N` (slots 1–9, beside the existing
+  `.text-color-N`) and `.text-body` / `.text-secondary` / `.text-caption` / `.text-lead`; plus the
+  `--base-checkbox-scale` token. All `!important`. No keen-docs, keen-markdown, seed-content or
+  cobalt2 class collides with them (checked).
+- **1.1.x** — instant (non-animated) sidebar hover, the icon hover affordance, and the published
+  theme `$base-*` override fix that `../keen-docs-themes` depended on. cobalt2 rebuilds byte-identical.
+- Verified: tests green; hub, web-multiselect and the cobalt2-themed backend-guidelines page render
+  unchanged.
+
+### Added — installed themes, the pure-admin way (2026-09-29)
+
+Themes from `../keen-docs-themes` are now actually loaded. Until now that repo's `cobalt2` built a
+token file nobody linked, and `keendocs.json` held render-contract blocks for a "theme" (`nato`) with
+no colours at all.
+
+- **Declaration mirrors `pureadmin.json`.** `keendocs.json` (checked in) declares `themesDir` + the
+  themes; a gitignored `.keendocs.json` deep-merges on top per machine. An entry of `{}` resolves to
+  the snapshot at `themes/<id>`; `{"path": …}` (or a bare string) serves a package in place — the
+  local override points `cobalt2` at `../keen-docs-themes/cobalt2`. Only declared ids resolve.
+- **One `theme.json`, both halves.** `KeenDocs.Themes.render_block/1` now reads the theme's own
+  `keendocs` block instead of an inline block in `keendocs.json`; `css_href/1` links its
+  `dist/<id>.css`. Either half may be missing (layout-only or colour-only themes). The `nato`
+  render-only entry is gone.
+- **Serving.** `/themes/:id/dist/:file` and `/themes/:id/assets/*` (so a `../assets/…` url() inside
+  the CSS resolves), traversal-guarded by `Themes.file/3`.
+- **Cascade.** `pure-css.css` → theme CSS → inline (built-in dark palette, per-doc_set
+  `accent`/`vars`, kd-* layers). A theme that ships CSS owns its modes, so the built-in
+  `html.pc-mode-dark` palette — which would out-specify the theme's `:root` — is skipped for it.
+- **`make themes-install`** snapshots every `path:` theme into `themes/` and writes
+  `keendocs.lock.json` — the stand-in for `keendocs themes install` (no registry yet).
+- **Single-mode themes lock the colour mode.** `Themes.modes/1` reads the default colour variant's
+  `modes` from `theme.json`; `mode_lock/1` is `"dark"`/`"light"` when there's exactly one. A locked
+  page stamps `class="pc-mode-dark" data-kd-mode-lock="dark"` on `<html>` server-side, drops the
+  header toggle and the settings panel's Appearance section, and `pref_init_js` /
+  `settings-panel.js` leave the class alone. cobalt2 (dark-only) no longer shows a dead toggle.
+- **Seed.** `backend-guidelines` now runs on cobalt2 (keen-docs-database `999_examples.sql`); the hub
+  and web-multiselect stay on the baseline.
+- **Fixed: the right-rail TOC dropped under the content.** `content_region/3` put the page's several
+  top-level blocks straight into the two-column grid, so they auto-placed into the rail column and
+  pushed the TOC onto a new row. The body is now one grid cell (`.kd-main-cols__body`). Latent since
+  the render contract landed — no active theme had turned the rail on until now.
+- Tests: `test/keen_docs/themes_test.exs` (resolution, local override, undeclared ids, traversal,
+  layout-only themes, install, mode lock). Themeless pages were diffed byte-for-byte against the
+  previous commit on the seeded DB: the only changes are the `pref_init_js` lock guard and the
+  `.kd-main-cols__body` rule.
+
+### Changed — the navbar degrades by declared priority, not by media queries (2026-09-24)
+
+The header was cramped: the search field squeezed to a sliver, its `/` hint wrapping to a second
+line, the brand splitting into "keen-/docs". Root cause was that keen-docs used only **half** of
+pure-css's `fit.js` — the *nav collapse* half (`data-pc-fit-nav`) — and hand-rolled the other half
+as four viewport media queries. A viewport query can't know what is actually in the bar, so a
+doc_set with four `header_links` and one with none degraded at the same width.
+
+- **Fit slot ladder (`view.ex`).** `pc-navbar__end` is armed with `data-pc-fit-auto`; every on-bar
+  control now declares its own `data-pc-fit` + priority, degrading lowest-first:
+  `10` per-doc_set `header_links` → `15` `.kd-brand-set` → `20` Resolve → `25` `.kd-brand-label` →
+  `30` `.kd-cta__label` → `40` `.kd-cta` → `45` search `/`-hint → `50` the search. `.kd-mode` and the
+  profile button carry `data-pc-fit-ignore` — they stay reachable at every width. **Deleted** the
+  1200 / 1150 / 768 / 560 media queries. The burger moved out of `pc-navbar__start` to be a direct
+  child of `pc-navbar__inner` (matching pure-admin) so it sits outside the degradable zones.
+- **The search relocates instead of disappearing.** It was `display:none` below 560px; it is now a
+  `data-pc-fit-managed` relocate slot. fit measures and decides and hides the bar copy, but moves no
+  DOM — new `priv/web/keendocs/navbar-search.js` reveals the sidebar twin
+  (`.pc-sidebar__search--input`, a component pure-css owns) on the `pc:fit-relocate` event and carries
+  a half-typed query across the swap. Two copies, one visible, each using its own native component.
+  The aside's self-hide gained a `:not(:has(.pc-sidebar__search:not([hidden])))` guard so the
+  sidebar-less hub reveals itself when the search lands there.
+- **Fixed: the search box had no chrome at all.** Despite the name, **`.pc-navbar-search` is not a
+  pure-css component** — the foundation references it only from a `:has()` rule and a fit.js comment;
+  the real box lives in pure-admin core (`_command-palette.scss`), which keen-docs deliberately does
+  not depend on. So the search rendered as bare inline content and *wrapped* rather than overflowing
+  — and wrapped content never exceeds `clientWidth`, so fit saw no deficit and the row silently grew
+  instead of shedding. `harness_css/0` now supplies the box, modelled on the `.pc-sidebar__search`
+  twin pure-css *does* own (same height, tokens, radius) so the two swapped boxes read as one
+  component. Written up for upstream in **`docs/pure-css-feedback.md`**.
+- **Fixed: the brand wrapped.** `.kd-brand` is now also `.pc-app-header`, inheriting pure-css's
+  `white-space: nowrap` + `flex-shrink: 0` instead of splitting mid-word.
+- **Removed two local copies of rules pure-css now owns** — `.pc-navbar__center:has(.kd-search)`
+  (upstream as `:has(.pc-navbar-search)`) and the `start`-shrink workaround (upstream as
+  `.pc-navbar__start:has(.pc-navmenu[data-pc-fit-nav])`).
+
+### Added — `header.navCollapse` theme key + data-driven nav priority (2026-09-24)
+
+- **How the top nav folds is now a theme decision** (`themes.ex` render contract):
+  `"menu"` (new default — a generated "More ▾" dropdown that stays in the bar), `"sidebar"` (the
+  previous behaviour: real `.pc-sidebar__*` items under "Browse" in `#kd-nav-overflow`), or `"off"`.
+  Both destinations are declared unconditionally, so a theme switches modes with one key and no
+  markup change.
+- **Per-item collapse priority comes from the data, not DOM order.** `get_site_nav` now projects
+  `sort_order`, which `nav_priority/2` inverts (`100 - sort_order`) so the item an editor put first
+  is the last to yield; the active section is pinned at `900` above the whole ladder. Previously
+  every non-active item tied at the default and shed in markup order.
+
+### Fixed — `make db-gen` deleted committed code on macOS (2026-09-24)
+
+The target ran `rm -rf lib/keen_docs/database` **before** invoking `./db-gen-linux`, for which there
+is no darwin build — so on a Mac it removed 25 committed generated files and then failed, leaving
+nothing. `db-gen` now selects by platform, **preflights the generator before deleting anything**, and
+on macOS runs the linux binary through an amd64 podman container (rewriting the connection host into
+the gitignored `.local.db-gen.json` rather than putting the DB password on a command line). Verified:
+a full wipe-and-regenerate produces a byte-identical tree.
+
+
 ### Changed — pure-css-only: adopt the rc06 app shell + JS runtime, drop the pure-admin dependency (2026-08-30)
 
 `@keenmate/pure-css` rc05 relocated the whole **app shell** (navbar / sidebar / layout / footer) into

@@ -1,14 +1,7 @@
 {
-  "$comment": "keen-docs render-contract manifest. A doc_set selects a named render contract via settings.theme.id (global default: config :keen_docs, :theme); KeenDocs.Themes.render_block/1 merges the matching `keendocs` block below over the baseline defaults. This is keen-docs-NATIVE layout config (hero / breadcrumbs / TOC placement / region toggles / navbar composition) — NOT a CSS theme. keen-docs styles the pc-* app shell and its own kd-* components itself on @keenmate/pure-css (no pure-admin dependency, no theme stylesheet bundles).",
+  "$comment": "keen-docs theme manifest — mirrors pure-admin's pureadmin.json. Declares the installed themes; each is a package from ../keen-docs-themes whose theme.json carries both halves (dist/<id>.css colour tokens + a `keendocs` render-contract block). `{}` resolves to the snapshot at themesDir/<id> (written by `make themes-install`); `{\"path\": \"…\"}` serves a package in place. Per-machine overrides (typically a path to a sibling checkout) go in the gitignored .keendocs.json. A doc_set selects one via settings.theme.id; the global default is config :keen_docs, :theme. See KeenDocs.Themes.",
+  "themesDir": "themes",
   "themes": {
-    "nato": {
-      "keendocs": {
-        "contract": "1.0",
-        "toc": {
-          "show": true,
-          "placement": "right-rail"
-        }
-      }
-    }
+    "cobalt2": {}
   }
 }

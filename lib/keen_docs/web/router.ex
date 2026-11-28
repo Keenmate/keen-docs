@@ -20,6 +20,7 @@ defmodule KeenDocs.Web.Router do
   import View, only: [esc: 1, badge: 2, doc_path: 4]
 
   plug Plug.Parsers, parsers: [:urlencoded, :json], pass: ["*/*"], json_decoder: Jason
+  plug :put_reader_theme
   plug :match
   plug :dispatch
 
@@ -39,7 +40,8 @@ defmodule KeenDocs.Web.Router do
   # ── vendored foundation (@keenmate/pure-css) — the ONLY UI dependency ──────
   # base.css is inlined into the page <style> (FOUC-free --base-*); pure-css.css (the full bundle:
   # vars + reboot + scrollbars + grid + utilities + the pc-* app shell) is linked from here, and the
-  # dependency-free JS runtime (pure-css.js / fit.js / navbar-dropdown.js / sidebar-resize.js) is
+  # dependency-free JS runtime (floating-ui.min.js / pure-css.js / position.js / fit.js / navbar-dropdown.js / sidebar-resize.js /
+  # sidebar-drawer.js) is
   # served as text/javascript. Content-type by extension. Declared before the greedy /:set/... routes
   # so /vendor/... isn't read as a document.
   get "/vendor/pure-css/:file" do
@@ -53,11 +55,16 @@ defmodule KeenDocs.Web.Router do
     send_js(conn, Path.join(["keendocs", file]))
   end
 
-  # ── presentation templates (priv/templates/<id>/dist/<id>.css) ────────────
-  # Legacy template stylesheets (the `calm` skin). Superseded by theme bundles above; kept until
-  # calm is re-based (themes Phase 5). Declared before the greedy /:set/... routes.
-  get "/templates/:id/dist/:file" do
-    send_template_css(conn, id, file)
+  # ── installed themes (KeenDocs.Themes) ────────────────────────────────────
+  # Mirrors pure-admin's demo server: the theme stylesheet from the package's dist/, and its bundled
+  # assets (fonts, logos) from assets/ — so a `../assets/…` url() inside the CSS resolves here. Only
+  # declared themes resolve; `Themes.file/2` guards traversal. Before the greedy /:set/... routes.
+  get "/themes/:id/dist/:file" do
+    send_theme_file(conn, id, ["dist", file])
+  end
+
+  get "/themes/:id/assets/*path" do
+    send_theme_file(conn, id, ["assets" | path])
   end
 
   # ── hub ───────────────────────────────────────────────────────────────────
@@ -98,7 +105,7 @@ defmodule KeenDocs.Web.Router do
     </table></div>
     """
 
-    html(conn, View.layout("Home", inner))
+    page(conn, "Home", inner)
   end
 
   # Render a global standalone page (a hub site_page) — no doc_set sidebar; the global
@@ -116,13 +123,13 @@ defmodule KeenDocs.Web.Router do
 
         inner = ~s(<article class="kd-page">#{View.body_html(output)}</article>)
 
-        html(conn, View.layout(page.title || slug, inner,
+        page(conn, page.title || slug, inner,
           head: View.head_html(output),
           footer: View.footer_html(output),
           docset: site,
           page: head_data,
           toc: output.toc,
-          canonical: canonical_url(site, conn)))
+          canonical: canonical_url(site, conn))
     end
   end
 
@@ -157,12 +164,12 @@ defmodule KeenDocs.Web.Router do
       end
 
     inner = ~s|<h1>Search</h1><p class="muted">query: <code>#{esc(inspect(criteria))}</code> → #{length(hits)} hits</p>#{body}|
-    html(conn, View.layout("Search", inner, q: q))
+    page(conn, "Search", inner, q: q)
   end
 
   # ── package.json resolver ─────────────────────────────────────────────────
   get "/resolve" do
-    html(conn, View.layout("Resolve", resolve_form(sample_package_json(), nil)))
+    page(conn, "Resolve", resolve_form(sample_package_json(), nil))
   end
 
   post "/resolve" do
@@ -173,7 +180,7 @@ defmodule KeenDocs.Web.Router do
         {:error, _} -> :bad_json
       end
 
-    html(conn, View.layout("Resolve", resolve_form(text, result)))
+    page(conn, "Resolve", resolve_form(text, result))
   end
 
   # ── a rendered document (explicit variant) ────────────────────────────────
@@ -267,18 +274,18 @@ defmodule KeenDocs.Web.Router do
 
     inner = ~s(<div class="kd-crumb"><a href="/">home</a> / #{esc(set)}</div><h1>#{esc(set)}</h1>#{blocks})
     default = Enum.find(variants, & &1.is_default) || List.first(variants)
-    {docset, sidebar} = set_chrome(set, default && default.code, nil)
-    html(conn, View.layout(set, inner, docset: docset, sidebar: sidebar))
+    {docset, sidebar} = set_chrome(conn, set, default && default.code, nil)
+    page(conn, set, inner, docset: docset, sidebar: sidebar)
   end
 
   # The per-set chrome: the doc_set presentation row + the navigation sidebar rendered for
   # the active variant (a single get_doc_nav select, already in render order). `active_slug`
   # marks the current page in the sidebar.
-  defp set_chrome(set, active_variant, active_slug) do
+  defp set_chrome(conn, set, active_variant, active_slug) do
     docset = Content.one(Content.get_doc_set(set))
     nav = Content.rows(Content.get_doc_nav(set))
     variants = Content.rows(Content.list_doc_variants(set))
-    sidebar = View.sidebar_html(set, nav, active_variant, active_slug, variants, docset)
+    sidebar = View.sidebar_html(set, nav, active_variant, active_slug, variants, docset, reader_theme(conn))
     {docset, sidebar}
   end
 
@@ -311,7 +318,7 @@ defmodule KeenDocs.Web.Router do
     <ul class="kd-docs">#{items}</ul>
     """
 
-    html(conn, View.layout("#{set} · #{variant.code}", inner))
+    page(conn, "#{set} · #{variant.code}", inner)
   end
 
   defp render_document(conn, set, variant, slug, opts \\ []) do
@@ -322,7 +329,7 @@ defmodule KeenDocs.Web.Router do
       doc ->
         output = View.render_markdown(doc.content)
         index = Content.one(Content.get_document_index(set, variant, slug))
-        {docset, sidebar} = set_chrome(set, variant, slug)
+        {docset, sidebar} = set_chrome(conn, set, variant, slug)
 
         head_data =
           if opts[:hero] && docset do
@@ -335,14 +342,14 @@ defmodule KeenDocs.Web.Router do
 
         inner = ~s(<article class="kd-page">#{View.body_html(output)}</article>\n#{index_panel(index)})
 
-        html(conn, View.layout(doc.title || slug, inner,
+        page(conn, doc.title || slug, inner,
           head: View.head_html(output),
           footer: View.footer_html(output),
           docset: docset,
           sidebar: sidebar,
           page: head_data,
           toc: output.toc,
-          canonical: canonical_url(docset, conn)))
+          canonical: canonical_url(docset, conn))
     end
   end
 
@@ -485,6 +492,25 @@ defmodule KeenDocs.Web.Router do
 
   defp html(conn, body), do: send_resp(put_resp_content_type(conn, "text/html"), 200, body)
 
+  # A full page. Every page goes through here so the reader's theme choice reaches the View as an
+  # explicit option (request-scoped, never a global). `vary: cookie` because the HTML now depends on
+  # `kd-theme`.
+  defp page(conn, title, inner, opts \\ []) do
+    conn
+    |> put_resp_header("vary", "cookie")
+    |> html(View.layout(title, inner, [reader_theme: reader_theme(conn)] ++ opts))
+  end
+
+  # The reader's theme choice: the `kd-theme` cookie written by the settings panel — "none" (the
+  # pure-css baseline) or a theme id, validated later by KeenDocs.Themes.resolve/2. Absent = follow
+  # the doc set / config.
+  defp put_reader_theme(conn, _opts) do
+    conn = fetch_cookies(conn)
+    assign(conn, :reader_theme, conn.cookies["kd-theme"])
+  end
+
+  defp reader_theme(conn), do: conn.assigns[:reader_theme]
+
   # Serve a JS asset from priv/web as a real ES module (explicit text/javascript so the
   # browser will import it). `rel` is a repo-relative path under priv/web — no traversal.
   defp send_js(conn, rel) do
@@ -508,24 +534,24 @@ defmodule KeenDocs.Web.Router do
     end
   end
 
+  # Serve a file from an installed theme package, content-type by extension.
+  defp send_theme_file(conn, id, segments) do
+    case KeenDocs.Themes.file(id, segments) do
+      nil ->
+        send_resp(conn, 404, "missing theme asset")
 
-  # Serve a template stylesheet from priv/templates/<id>/dist/<file>. Both segments are
-  # validated to a safe charset (no dots/slashes) so neither can escape the templates dir.
-  defp send_template_css(conn, id, file) do
-    if id =~ ~r/^[a-z][a-z0-9-]*$/ and file =~ ~r/^[a-z][a-z0-9.-]*\.css$/ do
-      path = Path.join([File.cwd!(), "priv", "templates", id, "dist", file])
-
-      if File.exists?(path) do
-        conn |> put_resp_content_type("text/css") |> send_resp(200, File.read!(path))
-      else
-        send_resp(conn, 404, "missing template asset: #{id}/#{file}")
-      end
-    else
-      send_resp(conn, 400, "bad template asset path")
+      path ->
+        conn
+        |> put_resp_content_type(MIME.from_path(path), nil)
+        |> put_resp_header("cache-control", "public, max-age=120")
+        |> send_file(200, path)
     end
   end
 
   defp not_found(conn) do
-    send_resp(put_resp_content_type(conn, "text/html"), 404, View.layout("Not found", "<h1>404</h1><p>Nothing here.</p>"))
+    conn
+    |> put_resp_header("vary", "cookie")
+    |> put_resp_content_type("text/html")
+    |> send_resp(404, View.layout("Not found", "<h1>404</h1><p>Nothing here.</p>", reader_theme: reader_theme(conn)))
   end
 end

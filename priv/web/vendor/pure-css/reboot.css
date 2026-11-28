@@ -1,9 +1,14 @@
 html {
   font-size: 10px;
+  accent-color: var(--pc-primary-color);
 }
 
 * {
   box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
 }
 
 h1, h2, h3, h4, h5, h6 {
@@ -36,6 +41,10 @@ ul, ol {
 }
 ul li, ol li {
   margin-bottom: 0.4rem;
+}
+
+ul {
+  list-style-type: var(--pc-list-bullet-type, var(--base-list-bullet-type, disc));
 }
 
 ul.unstyled, ol.unstyled {
@@ -80,7 +89,7 @@ body {
   font-family: var(--base-font-family);
   font-size: 1.6rem;
   color: var(--pc-text-color-1);
-  background-color: var(--pc-main-bg);
+  background-color: var(--pc-page-bg);
   line-height: 1.5;
 }
 

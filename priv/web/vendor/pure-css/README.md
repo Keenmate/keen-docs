@@ -15,7 +15,7 @@ publish/version bump. Re-vendor with:
 
 For a **pinned, registry-as-truth** build instead (reproducible, no local sibling needed):
 
-    make vendor-css-npm      # uses PURE_CSS_VERSION in the Makefile (currently 1.0.0-rc06)
+    make vendor-css-npm      # uses PURE_CSS_VERSION in the Makefile (see the Makefile; the npm pin lags the local rc build)
 
 Either way, recompile afterwards — `base.css`, `reboot.css`, `scrollbars.css` are inlined into every
 page's `<style>` via compile-time `@external_resource`, so `mix compile` picks up new bytes.
@@ -39,14 +39,20 @@ page's `<style>` via compile-time `@external_resource`, so `mix compile` picks u
 
 Loaded at body end in order, then `pureCss.components.initAll(document)`:
 
-- `pure-css.js`        — installs `window.pureCss` (event bus, viewport/colorScheme/device, overlay,
-                         `components.initAll`).
+- `floating-ui.min.js` — Floating UI 1.8.0 (MIT, `floating-ui.LICENSE`), the version
+                         web-components-core pins; flattened from pure-css' `src/js/vendor/`.
+- `pure-css.js`        — installs `window.pureCss` (event bus, viewport/colorScheme/device, overlay
+                         stack, menus, `components.initAll`).
+- `position.js`        — `pureCss.position.anchor()` (rc05), a port of web-components-core's anchor;
+                         places the fit flyout / More menu.
 - `fit.js`             — the Fit engine (`data-pc-fit*`); **absorbed the old `navbar-collapse.js`**, so
                          nav folding is `data-pc-fit-nav` (keen-docs uses `="sidebar"` → folds the
                          top-nav into `#kd-nav-overflow`).
 - `navbar-dropdown.js` — touch/hover nav dropdowns.
 - `sidebar-resize.js`  — drag-to-resize the sidebar (`window.pureCss.components.sidebarResize`;
                          keen-docs' settings panel toggles `.pc-layout__sidebar--resizable`).
+- `sidebar-drawer.js`  — the mobile sidebar drawer as an overlay layer (rc05,
+                         `pureCss.components.sidebarDrawer`); the burger's `kdToggleSidebar()` calls it.
 
 keen-docs' own chrome components (`kd-btn`/`kd-checkbox`/`kd-profile-panel`/`kd-settings-panel`/
 `kd-tabs`) are NOT vendored — they live in `priv/web/keendocs-components.css`.
