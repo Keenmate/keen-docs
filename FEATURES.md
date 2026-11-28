@@ -1,4 +1,4 @@
-# keen-docs — feature set (as of 2026-08-04)
+# keen-docs — feature set (as of 2026-11-28)
 
 A snapshot of what the POC can actually do today, by layer. Legend:
 **✅ working** · **🧪 proven in a throwaway spike** (`tmp/`, findings in `DESIGN.md §8`) · **⬜ not built**.
@@ -8,9 +8,58 @@ the `CHANGELOG.md` in each repo. This file is the "what works right now" view.
 
 ---
 
+## 0. Use cases
+
+Who uses keen-docs, and for what. Each row names where it is built (or why it isn't).
+
+### Reader — a developer using a KeenMate component
+
+| Use case | Status | Where |
+|---|---|---|
+| Read a component's docs **for the exact version I use** (variant per version, version selector) | ✅ | §4, §5 |
+| **Try the component live** on the page — real `web-*` element from CDN, pinned to the doc version, with its source | ✅ | §2, §3 |
+| See a demo **talk to a real server** (generic data-shape endpoints) | ⬜ | DESIGN.md §4 "The hard problem" |
+| Paste my `package.json` → get links to the docs matching my installed versions | ✅ | `/resolve` |
+| Search across all docs (prose, not code syntax) | ✅ | `/search` |
+| Read comfortably: dark/light mode, font size/family, sidebar docked/hidden/resizable, theme, layout + content width — remembered across visits | ✅ | §6 |
+| Use the docs on a phone (drawer sidebar, header items fold by priority, search moves into the sidebar) | ✅ | §6 |
+| Keep favorites and notes, synced to a profile | ⬜ | profile panel is a "Guest" UI shell only |
+| Look up a component's API (attributes, events, CSS parts) generated from its CEM | 🧪 | spike only |
+| Land on a per-package domain (`web-multiselect.keenmate.dev`) or the hub (`docs.keenmate.dev`) | ⬜ | designed, not wired |
+
+### Author — writing docs for a package
+
+| Use case | Status | Where |
+|---|---|---|
+| Write markdown + `:::` directives (columns, cards, callouts, code, mermaid) | ✅ | §1 |
+| Mark a block as a live demo (`:::demo`) and attach behaviour (`:::run`) | ✅ | §2 |
+| Mount a compiled Svelte island when markup isn't enough (`:::app`) | ✅ | §2 |
+| Document the directive syntax itself (`:::code` showing a `:::demo` block verbatim) | ✅ | §1 raw-body directives |
+| Inspect what the search index extracted from my page | ✅ | 🔍 inspector |
+| Publish content from the package's repo with a CLI (`keendocs` pack + upload) | 🧪 | spike only |
+| Use `{{vars}}` (e.g. the current version) inside content | 🧪 | spike only |
+
+### Site owner / theme author
+
+| Use case | Status | Where |
+|---|---|---|
+| Give a doc set its own theme (token CSS + declarative render contract) | ✅ | §7 |
+| Choose page composition without code — hero, TOC rail, navbar items, CTA, how the nav folds, widths | ✅ | §7 render contract |
+| Tweak a doc set's accent / a few tokens without a full theme | ✅ | `settings.theme.accent/vars` |
+| Set the doc set's default layout / content width | ✅ | `settings.layout` |
+
+### Another app — reusing the engine
+
+| Use case | Status | Where |
+|---|---|---|
+| Render the same markdown in another Elixir site (`keen_markdown` as a library, own extensions) | ✅ | `../keen-markdown` |
+| Render to **HEEx** so `:::card` becomes a real Phoenix component (e.g. a pure-admin portal) | 🧪 | `tmp/heex_proof` |
+
+---
+
 ## 1. Markdown engine — `../keen-markdown` (`KeenMarkdown.*`)
 
-The core rewrite lives in a standalone reusable library, consumed here via a path dep. **59 tests green.**
+The core rewrite lives in a standalone reusable library, consumed here via a path dep.
 
 | Capability | Status |
 |---|---|
@@ -37,7 +86,7 @@ The core rewrite lives in a standalone reusable library, consumed here via a pat
 
 ## 2. keen-docs' docs-specific vocabulary (`lib/keen_docs/extensions/`)
 
-Plug into the same behaviour; installed server-side; content repos stay pure data. **29 tests green.**
+Plug into the same behaviour; installed server-side; content repos stay pure data.
 
 | Directive | What it does | Status |
 |---|---|---|
@@ -95,9 +144,51 @@ Handlers are thin — data shape comes from the DB (`kind_code`/`show_in_path`/`
 | `GET`/`POST /resolve` — paste a `package.json` → matched doc links + version resolution | ✅ |
 | `GET /apps_runtime.js` + `GET /apps/:name/main.mjs` — island runtime + bundles (`text/javascript`) | ✅ |
 | **🔍 search-index inspector** panel on each doc — shows keywords (B) + extracted prose (C) | ✅ |
+| `GET /vendor/pure-css/:file`, `/keendocs/:file` — vendored pure-css runtime + keen-docs' own JS | ✅ |
+| `GET /themes/:id/dist/:file` + `/themes/:id/assets/*` — installed theme CSS + assets (traversal-guarded) | ✅ |
 
 `make dev` → `http://localhost:4000` (frees the port first). Also: `make poc` (standalone `build/poc.html`),
 `make demo` (read-only content visualizer), `make db-gen` (regenerate wrappers).
+
+## 6. Reader shell — `@keenmate/pure-css` 2.0 (`pc-*` + `window.pureCss`)
+
+keen-docs is a **pure-css-only** consumer (no pure-admin dependency): the app shell and its JS runtime
+are vendored from `@keenmate/pure-css` 2.0.0-rc05; keen-docs' own widgets are `kd-*` copies.
+
+| Capability | Status |
+|---|---|
+| Sticky app shell — navbar, full-height sidebar, footer (`pc-layout--sticky`) | ✅ |
+| **Navbar sheds by declared priority**, not media queries — fit engine measures the real row (header links → brand set → Resolve → labels → CTA → search) | ✅ |
+| Top nav folds into a "More ▾" menu or into the sidebar ("Browse") — a theme key (`header.navCollapse`); per-item priority from the DB's `sort_order` | ✅ |
+| **Search relocates** into the sidebar on narrow widths (two native copies, one visible, half-typed query carried over) | ✅ |
+| Mobile sidebar = pure-css `sidebarDrawer` (scroll lock, Esc, scrim, focus return) | ✅ |
+| **Settings panel** — mode (auto/light/dark), font size, font family, sidebar docked/hidden + resizable, theme, layout width, content width, reset; applies live, no flash on reload | ✅ |
+| Layout width `fluid` or `pc-container-sm…2xl`; content width `readable`/`full` — reader cookie → doc set → theme → default (`LayoutWidth`) | ✅ |
+| Profile panel (tabs, favorites, nav) as a modal overlay | ✅ UI only — no auth behind it |
+| Settings + profile panels are `pureCss.overlay` layers (Esc, outside click, focus return) | ✅ |
+
+## 7. Themes — `../keen-docs-themes`
+
+| Capability | Status |
+|---|---|
+| Theme = package: `theme.json` + `src/scss` → `dist/<id>.css` (pure-css 2.0 `@use … with`) + assets | ✅ |
+| Declared in `keendocs.json`; per-machine `.keendocs.json` can point at a live checkout; `make themes-install` snapshots + lock file | ✅ |
+| **Render contract** (`keendocs` block): `pageHead`, `toc` (off/inline/right-rail), `regions`, `layout`, `width`, `fonts`, `brand`, `versionControl`, `header` — bounded data, no code | ✅ |
+| Selection: reader `kd-theme` cookie → doc set `settings.theme.id` → config default (`none` = pure-css baseline) | ✅ |
+| Single-mode themes lock the colour mode (cobalt2 is dark-only) | ✅ |
+| Version switcher rendered as a live `<web-multiselect>` (theme option — dogfooding) | ✅ |
+| Installed themes: **cobalt2** | ✅ |
+| `keendocs themes install` from a registry | ⬜ (`make themes-install` stands in) |
+
+Full vocabulary: [`docs/themes.md`](./docs/themes.md).
+
+## 8. Tests
+
+| Suite | Status |
+|---|---|
+| `mix test` — keen-docs (extensions, themes, layout width, …) | ✅ 51 tests |
+| `mix test` in `../keen-markdown` — the engine | ✅ |
+| `make e2e` — Playwright over the real harness: script order + runtime, drawer, More menu, fit shedding, search relocation, panels; fails on any console error or 4xx/5xx asset | ✅ 25 specs |
 
 ---
 
@@ -106,20 +197,21 @@ Handlers are thin — data shape comes from the DB (`kind_code`/`show_in_path`/`
 | Gap | Status | Notes |
 |---|---|---|
 | Full Phoenix app | ⬜ | Still plain Mix + Plug; no LiveView. Harness designed to promote without rework. |
-| `keendocs` CLI (pack + upload / ingest) | 🧪 | Publish/ingest + content-hash dedup proven in a spike; not productized. Mirrors `../pure-admin-cli`. |
+| Real-server demo endpoints (generic data-shape APIs) | ⬜ | The "hard problem" in DESIGN.md §4. |
+| `keendocs` CLI (pack + upload / ingest, themes install) | 🧪 | Publish/ingest + content-hash dedup proven in a spike; not productized. Mirrors `../pure-admin-cli`. |
 | Multi-domain routing (hub + per-package domains) | ⬜ | Designed (`docs.keenmate.dev` + `web-multiselect.keenmate.dev`); not wired in the harness. |
 | CEM → API reference generation | 🧪 | Spike only. |
 | HEEx rendering target (real components in a Phoenix portal) | 🧪 | Proven in `tmp/heex_proof` (sentinel→neutralize→swap compile-safety); no live consumer yet. |
-| Auth / profiles / favorites / notes | ⬜ | Central-DB features designed; not built. |
+| Auth / profiles / favorites / notes | ⬜ | Profile panel UI exists ("Guest"); the central-DB features behind it are not built. |
 | `{{vars}}` templating in content | 🧪 | Spike only. |
 
-## Repo status
+## Repos
 
-All three sibling repos are committed on branch `prod` (a deliberate working-branch convention),
-**not pushed**:
+All on branch `prod` (a deliberate working-branch convention), pushed:
 
 | Repo | Role |
 |---|---|
 | `../keen-markdown` | The extracted rendering engine (the core lives there) |
-| `keen-docs` (this) | First consumer — docs-specific extensions, DB layer, web harness |
+| `keen-docs` (this) | First consumer — docs-specific extensions, DB layer, web harness, reader shell |
 | `../keen-docs-database` | The SQL (content domain + framework), debee-managed |
+| `../keen-docs-themes` | Installable themes (cobalt2); `dist/` is built, not committed (`main`) |
