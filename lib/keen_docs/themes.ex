@@ -40,6 +40,11 @@ defmodule KeenDocs.Themes do
     "pageHead" => %{"hero" => true, "crumbs" => true, "badges" => true, "subtitleFrom" => "description"},
     # table of contents from the document headings: off | inline | right-rail
     "toc" => %{"show" => false, "placement" => "off"},
+    # page widths (KeenDocs.Web.LayoutWidth): `container` = the app shell, pure-admin's model —
+    # "fluid" | "sm" | "md" | "lg" | "xl" | "2xl" (a pc-container-* body class); `content` = the
+    # reading measure of the main column — "readable" | "full". A doc set's settings.layout and the
+    # reader's settings-panel choice override these.
+    "width" => %{"container" => "fluid", "content" => "readable"},
     # region toggles: the sidebar, the footer, and the header search box position (center | off)
     "regions" => %{"sidebar" => true, "footer" => true, "search" => "center"},
     # optional web fonts: {href, body, heading, mono} — a <link> + --base-font-family* overrides

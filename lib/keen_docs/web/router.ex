@@ -121,7 +121,7 @@ defmodule KeenDocs.Web.Router do
         # Page-head DATA (the theme decides whether/how to render it); the hub hero is title + tagline.
         head_data = if opts[:hero] && site, do: [title: site.title, subtitle: site.description], else: nil
 
-        inner = ~s(<article class="kd-page">#{View.body_html(output)}</article>)
+        inner = ~s(<article class="kd-doc">#{View.body_html(output)}</article>)
 
         page(conn, page.title || slug, inner,
           head: View.head_html(output),
@@ -340,7 +340,7 @@ defmodule KeenDocs.Web.Router do
             [crumb: crumb, title: doc.title || slug, subtitle: frontmatter_desc(doc), badges: doc_badges(docset, variant)]
           end
 
-        inner = ~s(<article class="kd-page">#{View.body_html(output)}</article>\n#{index_panel(index)})
+        inner = ~s(<article class="kd-doc">#{View.body_html(output)}</article>\n#{index_panel(index)})
 
         page(conn, doc.title || slug, inner,
           head: View.head_html(output),
@@ -498,15 +498,19 @@ defmodule KeenDocs.Web.Router do
   defp page(conn, title, inner, opts \\ []) do
     conn
     |> put_resp_header("vary", "cookie")
-    |> html(View.layout(title, inner, [reader_theme: reader_theme(conn)] ++ opts))
+    |> html(View.layout(title, inner, [reader_theme: reader_theme(conn), reader_layout: conn.assigns[:reader_layout]] ++ opts))
   end
 
   # The reader's theme choice: the `kd-theme` cookie written by the settings panel — "none" (the
   # pure-css baseline) or a theme id, validated later by KeenDocs.Themes.resolve/2. Absent = follow
-  # the doc set / config.
+  # the doc set / config. Alongside it the page-width choices (`kd-layout` / `kd-content`),
+  # whitelisted later by KeenDocs.Web.LayoutWidth.
   defp put_reader_theme(conn, _opts) do
     conn = fetch_cookies(conn)
-    assign(conn, :reader_theme, conn.cookies["kd-theme"])
+
+    conn
+    |> assign(:reader_theme, conn.cookies["kd-theme"])
+    |> assign(:reader_layout, %{"container" => conn.cookies["kd-layout"], "content" => conn.cookies["kd-content"]})
   end
 
   defp reader_theme(conn), do: conn.assigns[:reader_theme]

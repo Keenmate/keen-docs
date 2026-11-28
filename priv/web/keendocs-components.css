@@ -35,18 +35,18 @@
  * artefacts (rgb(51, 149.4, 255)) that followed no theme.
  *
  * ONE deliberate divergence from 3.0.0: secondary-bg/-text are still literals upstream; here they
- * read --base-secondary-color / --base-text-on-secondary, which pure-css 1.0.1 emits at the SAME
+ * read --base-secondary-color / --base-on-secondary-text-color, which pure-css 1.0.1 emits at the SAME
  * values (#6c757d / #fff), so rendered output is identical but a theme can now retune them. */
 :root {
-  --kd-btn-primary-text: var(--base-text-color-on-accent, #ffffff);
+  --kd-btn-primary-text: var(--base-on-primary-text-color, #ffffff);
 
   --kd-btn-secondary-bg: var(--base-secondary-color, #6c757d);
-  --kd-btn-secondary-text: var(--base-text-on-secondary, #ffffff);
+  --kd-btn-secondary-text: var(--base-on-secondary-text-color, #ffffff);
   --kd-btn-secondary-outline-color: var(--kd-btn-secondary-bg);
 
-  --kd-btn-danger-bg: var(--pc-danger);
+  --kd-btn-danger-bg: var(--pc-danger-color);
   --kd-btn-danger-bg-hover: var(--base-danger-color-hover, #dc2626);
-  --kd-btn-danger-text: var(--base-text-on-danger, #ffffff);
+  --kd-btn-danger-text: var(--base-on-danger-text-color, #ffffff);
 }
 .kd-btn {
   display: inline-flex;
@@ -68,12 +68,12 @@
   color: var(--pc-text-color-1);
 }
 .kd-btn--primary {
-  background-color: var(--pc-accent);
-  border-color: var(--pc-accent);
+  background-color: var(--pc-primary-color);
+  border-color: var(--pc-primary-color);
   color: var(--kd-btn-primary-text);
 }
 .kd-btn--primary:hover {
-  background-color: var(--pc-accent);
+  background-color: var(--pc-primary-color);
   filter: brightness(0.9);
 }
 .kd-btn--secondary {
@@ -83,7 +83,7 @@
 }
 .kd-btn--secondary:hover {
   background-color: var(--pc-main-bg);
-  border-color: var(--pc-accent);
+  border-color: var(--pc-primary-color);
 }
 .kd-btn--danger {
   background-color: var(--kd-btn-danger-bg);
@@ -157,18 +157,38 @@
 .kd-icon--remove   { --kd-icon-glyph: var(--base-icon-remove); }
 .kd-icon--caret-down { --kd-icon-glyph: var(--base-icon-caret-down); }
 
-/* ---- checkbox ---- */
-.kd-checkbox { display:inline-flex; align-items:center; gap:.7rem; cursor:pointer;
-  font-size:1.36rem; color:var(--base-text-color-1,#1a2233); }
-.kd-checkbox input { position:absolute; opacity:0; width:0; height:0; }
-.kd-checkbox__box { display:inline-flex; align-items:center; justify-content:center; flex:0 0 auto;
-  width:1.8rem; height:1.8rem; border:1px solid var(--pc-border-color,#cbd5e1); border-radius:4px;
-  background:var(--base-main-bg,#fff); transition:background .15s, border-color .15s; }
-.kd-checkbox__box::after { content:""; width:.5rem; height:.9rem; border:solid #fff;
-  border-width:0 2px 2px 0; transform:rotate(45deg) scale(0); transition:transform .12s; }
-.kd-checkbox input:checked + .kd-checkbox__box { background:var(--pc-accent,#2563eb); border-color:var(--pc-accent,#2563eb); }
-.kd-checkbox input:checked + .kd-checkbox__box::after { transform:rotate(45deg) scale(1); }
-.kd-checkbox input:focus-visible + .kd-checkbox__box { outline:2px solid var(--base-focus-ring-color,#2563eb); outline-offset:2px; }
+/* ---- checkbox ----
+ * keen-docs' copy of pure-admin core's `.pa-checkbox` (forms/_checkboxes-radios.scss), renamed
+ * pa-checkbox -> kd-checkbox, tokens re-prefixed --pa-checkbox-* -> --kd-checkbox-* (same reasoning as
+ * the buttons above). The tick is NOT a CSS border trick: it is the shared --base-icon-check glyph
+ * painted as a mask, so it is identical to the one the web components (multiselect, tree) draw, and
+ * its colour is --base-on-primary-text-color, which pure-css derives black-or-white against the fill
+ * -- a dark tick on cobalt2's yellow, a white one on a blue primary. Never hardcode #fff here. */
+:root {
+  --kd-checkbox-border-color: var(--base-checkbox-border-color, #cbd5e1);
+  --kd-checkbox-border-color-hover: var(--base-primary-color, #2563eb);
+  --kd-checkbox-border-color-checked: var(--base-primary-color, #2563eb);
+  --kd-checkbox-bg: var(--base-input-bg, #ffffff);
+  --kd-checkbox-bg-checked: var(--base-primary-color, #2563eb);
+  --kd-checkbox-checkmark-color: var(--base-on-primary-text-color, #ffffff);
+  --kd-checkbox-focus-shadow: 0 0 0 2px color-mix(in srgb, var(--pc-primary-color) 25%, transparent);
+}
+.kd-checkbox { display:inline-flex; align-items:center; gap:.7rem; cursor:pointer; user-select:none;
+  font-size:1.36rem; color:var(--pc-text-color-1); }
+.kd-checkbox input { position:absolute; opacity:0; width:0; height:0; pointer-events:none; }
+.kd-checkbox__box { position:relative; flex-shrink:0; width:1.8rem; height:1.8rem;
+  border:1px solid var(--kd-checkbox-border-color); border-radius:var(--pc-border-radius-sm, 4px);
+  background-color:var(--kd-checkbox-bg); transition:background-color .15s, border-color .15s; }
+.kd-checkbox__box::after { content:""; position:absolute; display:none; }
+.kd-checkbox:hover .kd-checkbox__box { border-color:var(--kd-checkbox-border-color-hover); }
+.kd-checkbox input:focus-visible + .kd-checkbox__box { box-shadow:var(--kd-checkbox-focus-shadow);
+  border-color:var(--kd-checkbox-border-color-checked); }
+.kd-checkbox input:checked + .kd-checkbox__box { background-color:var(--kd-checkbox-bg-checked);
+  border-color:var(--kd-checkbox-border-color-checked); }
+.kd-checkbox input:checked + .kd-checkbox__box::after { display:block; inset:0;
+  background-color:var(--kd-checkbox-checkmark-color);
+  -webkit-mask:var(--base-icon-check) center / var(--base-icon-check-size, 68%) no-repeat;
+          mask:var(--base-icon-check) center / var(--base-icon-check-size, 68%) no-repeat; }
 .kd-checkbox__label { line-height:1.3; }
 
 /* ---- tabs ---- */
@@ -178,7 +198,7 @@
   border-bottom:2px solid transparent; font:inherit; font-size:1.36rem;
   color:var(--base-text-color-2,#64748b); cursor:pointer; }
 .kd-tabs__item:hover { color:var(--base-text-color-1,#1a2233); }
-.kd-tabs__item--active { color:var(--base-accent-color,#2563eb); border-bottom-color:var(--base-accent-color,#2563eb); font-weight:600; }
+.kd-tabs__item--active { color:var(--base-primary-color,#2563eb); border-bottom-color:var(--base-primary-color,#2563eb); font-weight:600; }
 .kd-tabs__panel { display:none; }
 .kd-tabs__panel--active { display:block; }
 

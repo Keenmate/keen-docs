@@ -3,6 +3,7 @@ defmodule KeenDocs.Web.View do
 
   alias KeenMarkdown.{HTML, Output}
   alias KeenDocs.Content
+  alias KeenDocs.Web.LayoutWidth
 
   @doc "HTML-escape."
   defdelegate esc(s), to: HTML
@@ -63,6 +64,12 @@ defmodule KeenDocs.Web.View do
     footer = if Map.get(regions, "footer", true) != false, do: docset_footer(docset), else: ""
     layout_mod = layout_variant_class(rb["layout"])
 
+    # Page widths (KeenDocs.Web.LayoutWidth): the site's (theme render block → doc set settings.layout)
+    # overlaid by the reader's settings-panel choice, stamped on <body> so there is no flash.
+    site_width = LayoutWidth.site(rb["width"], settings(docset)["layout"])
+    reader_width = LayoutWidth.reader_choice(opts[:reader_layout])
+    width = LayoutWidth.resolve(reader_width, site_width)
+
     """
     <!doctype html>
     <html lang="en"#{html_class}>
@@ -73,7 +80,7 @@ defmodule KeenDocs.Web.View do
       #{version_control_head(rb["versionControl"])}#{styles(docset, theme, reader)}#{font_head(rb["fonts"])}
       <script>#{pref_init_js()}</script>
     #{docset_head(docset, opts[:canonical])}#{opts[:head] || ""}</head>
-    <body class="pc-layout--sticky">
+    <body class="pc-layout--sticky#{LayoutWidth.body_classes(width)}">
       <nav class="pc-navbar">
         <div class="pc-navbar__inner">
           <button class="pc-navbar__burger burger-menu" type="button" onclick="kdToggleSidebar()" aria-label="Toggle sidebar"><span></span><span></span><span></span></button>
@@ -89,7 +96,7 @@ defmodule KeenDocs.Web.View do
           </div>
         </div>
       </nav>
-      #{profile_panel_html()}#{settings_panel_html(mode_lock, theme_section_html(docset, reader))}
+      #{profile_panel_html()}#{settings_panel_html(mode_lock, theme_section_html(docset, reader), width_section_html(site_width, reader_width))}
       <div class="pc-layout#{layout_mod}">
         <div class="pc-layout__inner">
           #{aside}<div class="pc-layout__content">
@@ -652,12 +659,12 @@ defmodule KeenDocs.Web.View do
 
   # The floating reader settings panel — keen-docs' own `.kd-settings-panel` offcanvas (a gear tab on
   # the page edge, styled by keendocs-components.css). Its control set is scoped to what
-  # keen-docs supports: appearance (light/dark/auto), font size, font family, and the sidebar
+  # keen-docs supports: appearance (light/dark/auto), font size, layout + content width, font family, and the sidebar
   # (docked/hidden + drag-to-resize). settings-panel.js wires the controls and persists to `kd-*`
   # localStorage; mode + font-size are also restored pre-paint by `pref_init_js`. No theme switcher —
   # the theme is server-resolved per doc_set / config (see `styles/1`). A mode-locked theme drops the
   # Appearance section — there is no choice to offer.
-  defp settings_panel_html(mode_lock, theme_section) do
+  defp settings_panel_html(mode_lock, theme_section, width_section) do
     """
     <div class="kd-settings-panel" id="kdSettingsPanel">
       <button class="kd-settings-panel__toggle" id="kdSettingsToggle" type="button" title="Settings" aria-label="Settings"><span class="kd-icon kd-icon--settings" aria-hidden="true"></span></button>
@@ -672,7 +679,7 @@ defmodule KeenDocs.Web.View do
             <option value="xlarge">Extra large</option>
           </select>
           <small class="kd-settings-panel__hint">Rescales the page. All elements scale proportionally.</small>
-        </div>
+        </div>#{width_section}
         <div class="kd-settings-panel__section">
           <label class="kd-settings-panel__label" for="kdFontFamilySelector">Font family</label>
           <select class="kd-settings-panel__select" id="kdFontFamilySelector">
@@ -738,6 +745,42 @@ defmodule KeenDocs.Web.View do
     end
   end
 
+  # The two page-width selects (KeenDocs.Web.LayoutWidth). Like the theme picker, "" = follow the site
+  # (no cookie) and the site's effective value is named in that option; unlike it, no reload is
+  # needed — both are plain body classes, so settings-panel.js writes the `kd-layout` / `kd-content`
+  # cookie (for the next server render) and flips the class live. `data-kd-site` tells it which
+  # value "Site default" stands for. Leading newline, no trailing one (continues the heredoc line).
+  defp width_section_html(site, reader) do
+    "
+" <>
+      String.trim_trailing("""
+              <div class="kd-settings-panel__section">
+                <label class="kd-settings-panel__label" for="kdContainerWidthSelector">Layout width</label>
+                #{width_select("kdContainerWidthSelector", "container", LayoutWidth.container_choices(), site, reader)}
+                <small class="kd-settings-panel__hint">Fluid uses the whole window; a fixed width centres the page.</small>
+              </div>
+              <div class="kd-settings-panel__section">
+                <label class="kd-settings-panel__label" for="kdContentWidthSelector">Content width</label>
+                #{width_select("kdContentWidthSelector", "content", LayoutWidth.content_choices(), site, reader)}
+                <small class="kd-settings-panel__hint">Readable keeps lines a comfortable length.</small>
+              </div>
+      """)
+  end
+
+  defp width_select(id, key, choices, site, reader) do
+    selected = reader[key] || ""
+    site_label = Enum.find_value(choices, site[key], fn {v, l} -> if v == site[key], do: l end)
+
+    options =
+      [{"", "Site default (#{site_label})"} | choices]
+      |> Enum.map_join("", fn {v, label} ->
+        sel = if v == selected, do: " selected", else: ""
+        ~s(<option value="#{esc(v)}"#{sel}>#{esc(label)}</option>)
+      end)
+
+    ~s(<select class="kd-settings-panel__select" id="#{id}" data-kd-site="#{esc(site[key])}">#{options}</select>)
+  end
+
   defp theme_name(nil, _choices), do: "Baseline"
   defp theme_name(id, choices), do: Enum.find_value(choices, id, fn {cid, name} -> if cid == id, do: name end)
 
@@ -757,7 +800,7 @@ defmodule KeenDocs.Web.View do
   end
 
   # Per-doc_set micro-override: `--base-*` from `settings.theme`, layered after the defaults AND the
-  # installed theme's stylesheet so it wins. `accent` sets --base-accent-color and re-derives
+  # installed theme's stylesheet so it wins. `accent` sets --base-primary-color and re-derives
   # hover/active/light at runtime via color-mix (the SCSS build derives them, but a live override
   # can't run Sass). `theme.vars` is
   # an escape hatch: any `{"page-bg" => "#…"}` becomes `--base-page-bg: #…`. Because every
@@ -786,11 +829,10 @@ defmodule KeenDocs.Web.View do
     # Also publish the raw accent so dark mode (.pc-mode-dark) can brighten it for
     # contrast on dark surfaces while keeping the doc's brand hue (see dark-theme.css).
     "--kd-doc-accent:#{a};" <>
-      "--base-accent-color:#{a};" <>
-      "--base-accent-color-hover:color-mix(in srgb, #{a} 88%, #fff);" <>
-      "--base-accent-color-active:color-mix(in srgb, #{a} 76%, #fff);" <>
-      "--base-accent-color-light:color-mix(in srgb, #{a} 8%, transparent);" <>
-      "--base-focus-ring-color:#{a};"
+      "--base-primary-color:#{a};" <>
+      "--base-primary-color-hover:color-mix(in srgb, #{a} 88%, #fff);" <>
+      "--base-primary-color-active:color-mix(in srgb, #{a} 76%, #fff);" <>
+      "--base-primary-bg-subtle:color-mix(in srgb, #{a} 8%, transparent);"
   end
 
   defp var_decls(vars) when is_map(vars) do
@@ -964,7 +1006,7 @@ defmodule KeenDocs.Web.View do
        reboot.css; the harness only overrides the page background (docs want the subtle --base-page-bg
        behind cards, not reboot's --pc-main-bg surface) and the link treatment. */
     body{background:var(--base-page-bg,#f6f8fb)}
-    a{color:var(--base-accent-color,#2563eb);text-decoration:none} a:hover{text-decoration:underline}
+    a{color:var(--pc-link-color,#2563eb);text-decoration:none} a:hover{text-decoration:underline}
     /* ---- on-bar controls (the bar itself is pure-css default: --pc-navbar-bg) ---- */
     .kd-brand{display:flex;align-items:center}
     .kd-brand h1{font-size:1.68rem;margin:0;font-weight:700}
@@ -996,20 +1038,20 @@ defmodule KeenDocs.Web.View do
     /* on-bar utility text links in pc-navbar__end (Resolve, per-doc_set header_links) — styled like
        the native nav links so the whole bar reads consistently. */
     .kd-top-link{color:var(--pc-navbar-text-secondary,#475569);font-size:1.44rem;padding:0.64rem 1.04rem;border-radius:6px;white-space:nowrap}
-    .kd-top-link:hover{background:var(--pc-accent-hover,#eef2ff);color:var(--pc-accent,#2563eb);text-decoration:none}
+    .kd-top-link:hover{background:var(--pc-primary-bg-subtle,#eef2ff);color:var(--pc-primary-color,#2563eb);text-decoration:none}
     /* The centre flex item's 18rem floor (so the search can't be squeezed to a sliver) and the
        shrinkable `start` that lets fit.js see a deficit are both pure-css's own rules now
        (.pc-navbar__center:has(.pc-navbar-search) / .pc-navbar__start:has(.pc-navmenu[data-pc-fit-nav])).
        We add only the search's own width behaviour. */
     .pc-navbar-search.kd-search{display:flex;flex-wrap:nowrap;align-items:center;gap:1.2rem;width:100%;min-width:0;max-width:41.6rem;margin:0 auto;height:3.5rem;padding:0 1.6rem 0 0.8rem;cursor:text;background:var(--base-input-bg,#fff);border:1px solid var(--pc-border-color,#cbd5e1);border-radius:var(--pc-border-radius,6px);color:var(--pc-text-color-2,#64748b)}
-    .pc-navbar-search.kd-search:focus-within{border-color:var(--pc-accent,#2563eb)}
+    .pc-navbar-search.kd-search:focus-within{border-color:var(--pc-primary-color,#2563eb)}
     .pc-navbar-search__icon{width:1.8rem;min-width:1.8rem;height:1.8rem;flex-shrink:0}
     .pc-navbar-search__shortcut{flex-shrink:0;display:flex;align-items:center}
     .pc-navbar-search__shortcut kbd{display:inline-block;min-width:1.8rem;padding:0.2rem 0.5rem;border:1px solid var(--pc-border-color,#cbd5e1);border-radius:4px;background:var(--base-subtle-bg,#f1f5f9);font:inherit;font-size:1.1rem;line-height:1.4;text-align:center;color:var(--pc-text-color-2,#64748b)}
     .kd-cta{text-decoration:none;white-space:nowrap}
     .pc-navbar-search__input{flex:1;min-width:0;border:0;background:transparent;font:inherit;font-size:1.4rem;color:var(--pc-text-color-1,#1a2233);outline:none}
     .pc-navbar-search__input::placeholder{color:var(--pc-text-color-2,#64748b)}
-    .kd-form button{padding:0.64rem 1.28rem;border-radius:6px;border:0;background:var(--pc-accent,#2563eb);color:#fff;cursor:pointer}
+    .kd-form button{padding:0.64rem 1.28rem;border-radius:6px;border:0;background:var(--pc-primary-color,#2563eb);color:#fff;cursor:pointer}
     /* Shedding the NON-nav on-bar controls is fit.js's job, declared as data-pc-fit on the slots
        themselves (see the navbar builders above). It measures the REAL row, so the ladder reacts to
        what is actually in the bar — a doc_set with four header_links degrades sooner than one with
@@ -1022,13 +1064,16 @@ defmodule KeenDocs.Web.View do
        width. The top-nav folds into the sidebar separately, via data-pc-fit-nav (fit coordinates
        both passes in-engine). Do not reintroduce a max-width media query for any of these. */
     .kd-mode{background:transparent;color:var(--pc-navbar-text,#334155);border:1px solid var(--pc-border-color,#cbd5e1);border-radius:6px;padding:0.48rem 0.88rem;font-size:1.6rem;line-height:1;cursor:pointer}
-    .kd-mode:hover{background:var(--pc-accent-hover,#eef2f7)}
+    .kd-mode:hover{background:var(--pc-primary-bg-subtle,#eef2f7)}
     .pc-navbar__profile-btn{display:inline-flex;align-items:center;gap:.8rem;background:transparent;border:1px solid var(--pc-border-color,#cbd5e1);color:var(--pc-navbar-text,#334155);border-radius:6px;padding:.5rem 1rem;cursor:pointer;font:inherit;font-size:1.44rem}
-    .pc-navbar__profile-btn:hover{background:var(--pc-accent-hover,#eef2f7)}
+    .pc-navbar__profile-btn:hover{background:var(--pc-primary-bg-subtle,#eef2f7)}
     .pc-navbar__profile-name{font-weight:600}
     /* ---- content column + in-content page head ---- */
     .pc-layout__main__inner{max-width:102.4rem;margin:0 auto;padding:2.8rem 3.2rem}
     .pc-layout__main__inner--wide{max-width:134.4rem}
+    /* Content width "full" (KeenDocs.Web.LayoutWidth): drop the reading measure, use the whole main
+       area. "readable" is the two caps above. The shell's own width is pure-css's pc-container-*. */
+    body.kd-content--full .pc-layout__main__inner{max-width:none}
     .kd-pagehead{margin:0 0 2.4rem}
     .kd-pagehead__row{display:flex;align-items:center;gap:1.12rem;flex-wrap:wrap}
     .kd-pagehead h1{margin:0.16rem 0;font-size:2.8rem;line-height:1.15;font-family:var(--kd-heading-font,inherit)}
@@ -1036,14 +1081,14 @@ defmodule KeenDocs.Web.View do
     .kd-lead{margin:0.8rem 0 0;color:var(--base-text-color-2,#64748b);font-size:1.632rem;max-width:76.8rem}
     .kd-pagehead__badges{display:flex;gap:0.64rem;flex-wrap:wrap}
     .kd-crumb{font-size:1.312rem;color:var(--base-text-color-2,#64748b);margin-bottom:0.88rem}
-    .kd-crumb a{color:var(--base-text-color-2,#64748b)} .kd-crumb a:hover{color:var(--base-accent-color,#2563eb)}
+    .kd-crumb a{color:var(--base-text-color-2,#64748b)} .kd-crumb a:hover{color:var(--base-primary-color,#2563eb)}
     h1{font-size:2.56rem;margin:0.32rem 0 1.6rem;font-family:var(--kd-heading-font,inherit)} h2{font-size:1.92rem;margin:2.72rem 0 0.96rem;font-family:var(--kd-heading-font,inherit)}
     /* ---- table of contents (theme-driven placement) ---- */
     .kd-main-cols{display:grid;grid-template-columns:minmax(0,1fr) 24rem;gap:3.2rem;align-items:start} .kd-main-cols__body{min-width:0}
     @media(max-width:1100px){.kd-main-cols{grid-template-columns:1fr}.kd-toc--rail{display:none}}
     .kd-toc__title{font-size:1.12rem;text-transform:uppercase;letter-spacing:.05em;color:var(--base-text-color-3,#94a3b8);font-weight:700;margin-bottom:0.64rem}
     .kd-toc ul{list-style:none;margin:0;padding:0}
-    .kd-toc li{margin:0.32rem 0} .kd-toc a{color:var(--base-text-color-2,#64748b);font-size:1.36rem} .kd-toc a:hover{color:var(--base-accent-color,#2563eb)}
+    .kd-toc li{margin:0.32rem 0} .kd-toc a{color:var(--base-text-color-2,#64748b);font-size:1.36rem} .kd-toc a:hover{color:var(--base-primary-color,#2563eb)}
     .kd-toc--rail{position:sticky;top:6.4rem;border-inline-start:1px solid var(--base-border-color,#e5e9f0);padding-inline-start:1.6rem}
     .kd-toc--inline{background:var(--base-main-bg,#fff);border:1px solid var(--base-border-color,#e5e9f0);border-radius:8px;padding:1.28rem 1.6rem;margin:0 0 2rem}
     /* ---- docs sidebar: layout METRICS as --pc-sidebar- tokens ----
@@ -1068,9 +1113,9 @@ defmodule KeenDocs.Web.View do
     /* web-multiselect version control (a theme opts in via render-block versionControl) — a package pill wrapping the live component */
     .kd-version-l--wms{display:flex;flex-direction:column;align-items:stretch;gap:0.7rem;margin:0 0 1.8rem;padding:1rem 1.2rem;border:1px solid var(--base-border-color,#e5e9f0);background:var(--base-subtle-bg,#eef1f5);border-radius:10px;text-transform:none;letter-spacing:normal}
     .kd-version-pkg{display:flex;align-items:center;gap:0.7rem;font-family:var(--kd-heading-font,inherit);font-weight:700;font-size:1.24rem;color:var(--base-text-color-1,#1a2233);line-height:1.2;word-break:break-word}
-    /* uses --pc-accent (chrome token), not --base-accent-color: the web-multiselect component writes
+    /* uses --pc-primary-color (chrome token), not --base-primary-color: the web-multiselect component writes
        --base-* onto :root when it upgrades (its fallback), which would otherwise tint this dot. */
-    .kd-version-dot{width:0.8rem;height:0.8rem;border-radius:50%;background:var(--pc-accent,var(--base-accent-color,#2563eb));box-shadow:0 0 0 3px var(--pc-accent-hover,rgba(37,99,235,.12));flex:0 0 auto}
+    .kd-version-dot{width:0.8rem;height:0.8rem;border-radius:50%;background:var(--pc-primary-color,var(--base-primary-color,#2563eb));box-shadow:0 0 0 3px var(--pc-primary-bg-subtle,rgba(37,99,235,.12));flex:0 0 auto}
     web-multiselect.kd-version{display:block;width:100%;font-size:1.3rem}
     /* navbar→sidebar overflow (fit.js injects into #kd-nav-overflow): the empty target
        host self-hides, and a sidebar holding nothing but the empty host self-hides too — so the hub
@@ -1084,7 +1129,8 @@ defmodule KeenDocs.Web.View do
        hidden copy must NOT pin the aside open. */
     .kd-sidebar:not(:has(.pc-sidebar__item)):not(:has(.pc-sidebar__section)):not(:has(.pc-sidebar__search:not([hidden]))){display:none}
     /* ---- footer link colours (structure/look from pure-css) ---- */
-    .pc-layout__footer a{color:var(--base-accent-color,#2563eb)} .kd-social{margin-inline-end:0.96rem}
+    .pc-layout__footer a{color:var(--pc-link-color,#2563eb)} .kd-social{margin-inline-end:0.96rem}
+    .pc-footer__center{gap:2.4rem;flex-wrap:wrap}
     /* ---- rendered content ---- */
     .kd-card{background:var(--base-main-bg,#fff);border:1px solid var(--base-border-color,#e5e9f0);border-radius:10px;padding:1.6rem 1.92rem;margin:1.28rem 0}
     /* Badge kinds map onto the --base-* SEMANTIC ROLE tokens (tint + text), not the categorical
@@ -1092,18 +1138,18 @@ defmodule KeenDocs.Web.View do
        follow light/dark and any theme for free; the palette slots are not mode-aware. The literals
        stay as var() fallbacks for a no-pure-css render. */
     .kd-badge{display:inline-block;font-size:1.152rem;padding:0.16rem 0.8rem;border-radius:999px;background:var(--base-subtle-bg,#e2e8f0);color:var(--base-text-color-1,#334155);font-weight:600}
-    .kd-badge.component{background:var(--base-info-bg-light,#dbeafe);color:var(--base-info-text,#1d4ed8)}
-    .kd-badge.infrastructure{background:var(--base-success-bg-light,#dcfce7);color:var(--base-success-text,#15803d)}
-    .kd-badge.guide{background:var(--base-warning-bg-light,#fef9c3);color:var(--base-warning-text,#854d0e)}
-    .kd-badge.rc{background:var(--base-danger-bg-light,#fee2e2);color:var(--base-danger-text,#b91c1c)}
-    /* `default` has no status role left; it rides the brand accent. -color-active (not -color) is
-       the text tier: it is the dark end in light mode and dark-theme brightens it, so it stays
-       legible on the faint accent tint in BOTH modes. */
-    .kd-badge.default{background:var(--base-accent-color-light,#e0e7ff);color:var(--base-accent-color-active,#4338ca)}
+    .kd-badge.component{background:var(--base-info-bg-subtle,#dbeafe);color:var(--base-info-text-color,#1d4ed8)}
+    .kd-badge.infrastructure{background:var(--base-success-bg-subtle,#dcfce7);color:var(--base-success-text-color,#15803d)}
+    .kd-badge.guide{background:var(--base-warning-bg-subtle,#fef9c3);color:var(--base-warning-text-color,#854d0e)}
+    .kd-badge.rc{background:var(--base-danger-bg-subtle,#fee2e2);color:var(--base-danger-text-color,#b91c1c)}
+    /* `default` has no status role left; it rides the brand primary: the subtle tint + the primary
+       FOREGROUND tier (--base-primary-text-color, derived darker in light / lighter in dark), so it
+       stays legible on the tint in BOTH modes. */
+    .kd-badge.default{background:var(--base-primary-bg-subtle,#e0e7ff);color:var(--base-primary-text-color,#4338ca)}
     .kd-badge.hidden{background:var(--base-subtle-bg,#f1f5f9);color:var(--base-text-color-2,#64748b)}
     table{border-collapse:collapse;width:100%} td,th{padding:0.72rem 0.96rem;text-align:left;border-bottom:1px solid var(--base-border-color,#eef1f6)}
     th{font-size:1.248rem;text-transform:uppercase;letter-spacing:.03em;color:var(--base-text-color-2,#64748b)}
-    code{background:var(--base-subtle-bg,#eef1f6);padding:0.08rem 0.56rem;border-radius:4px;font-size:.9em}
+    :not(pre)>code{background:var(--base-subtle-bg,#eef1f6);padding:0.08rem 0.56rem;border-radius:4px;font-size:.9em}
     .kd-variant{border-left:3px solid var(--base-border-color,#cbd5e1);padding-left:1.44rem;margin:1.6rem 0}
     .kd-docs li{margin:0.24rem 0} .muted{color:var(--base-text-color-2,#64748b)} .kd-desc{font-size:1.312rem;margin-top:0.24rem}
     .kd-form textarea{width:100%;min-height:19.2rem;font-family:var(--base-font-family-mono,ui-monospace,monospace);font-size:1.36rem;padding:1.12rem;border-radius:8px;border:1px solid var(--base-border-color,#cbd5e1)}

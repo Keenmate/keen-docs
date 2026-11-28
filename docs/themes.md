@@ -103,6 +103,8 @@ defaults) and **interpreted** by `View.layout/3`. The full vocabulary and its ba
 | `pageHead.badges` | bool | `true` | render the kind/version badges |
 | `toc.show` | bool | `false` | render a table of contents from the doc headings |
 | `toc.placement` | `"off"` \| `"inline"` \| `"right-rail"` | `"off"` | where the TOC sits (right-rail = a 2-col grid) |
+| `width.container` | `"fluid"` \| `"sm"` \| `"md"` \| `"lg"` \| `"xl"` \| `"2xl"` | `"fluid"` | app-shell width, pure-admin's model: a pure-css `pc-container-<size>` body class (768–1920px, centred + framed); `fluid` = none. Overridden by doc_set `settings.layout.container`, then the reader's `kd-layout` cookie |
+| `width.content` | `"readable"` \| `"full"` | `"readable"` | the main column's reading measure: `readable` caps it (1024px, 1344px without a sidebar), `full` uses the whole main area (`kd-content--<value>` body class). Same override chain (`settings.layout.content`, `kd-content` cookie) |
 | `regions.sidebar` | bool | `true` | `false` hides the nav sidebar (content runs wide) |
 | `regions.footer` | bool | `true` | `false` hides the page footer |
 | `regions.search` | `"center"` \| `"off"` | `"center"` | header search box (start/end positions deferred) |

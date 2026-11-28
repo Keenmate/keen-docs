@@ -6,6 +6,48 @@ everything lives under Unreleased until the first tagged version.
 
 ## [Unreleased]
 
+### Added — layout + content width (pure-admin's fluid / container model, 2026-11-28)
+
+- **Layout width** — the app shell is `fluid` (default) or a pure-css `pc-container-sm|md|lg|xl|2xl`
+  body class (768–1920px, centred and framed; the navbar follows). **Content width** — the main
+  column's reading measure, `readable` (the previous fixed 1024 / 1344px cap) or `full`
+  (`kd-content--<value>` body class). Both were hardcoded before and could not be changed anywhere.
+- Resolved by `KeenDocs.Web.LayoutWidth`: the reader's choice (`kd-layout` / `kd-content` cookies) →
+  the doc_set's `settings.layout` → the theme render block's new `width` key → `fluid` + `readable`.
+  Values are whitelisted; the classes are server-rendered on `<body>` (no flash).
+- Settings panel: **Layout width** and **Content width** selects with a "Site default (…)" option.
+  They flip the class live (no reload; fit.js gets a `viewport:resize` so the narrower navbar
+  re-folds) and write the cookie for the next render. Reset clears both.
+
+### Fixed — doc body indented inside its own column
+
+- Doc pages wrapped the body in `article.kd-page`, the standalone POC's page shell, so the app got
+  the POC's padding (and 1200px cap) on top of the main column: the body text sat 24px right of the
+  page head. The app now uses a style-free `article.kd-doc`; `.kd-page` stays POC-only.
+
+### Changed — keen-docs CSS migrated to the pure-css 2.0 token vocabulary
+
+- `--base-accent-color*` → `--base-primary-color*`, `--base-accent-color-light` →
+  `--base-primary-bg-subtle`, `--base-*-bg-light` → `--base-*-bg-subtle`, `--base-*-text` →
+  `--base-*-text-color`, `--base-text-on-*` / `-text-color-on-accent` → `--base-on-*-text-color`,
+  `--pc-accent` → `--pc-primary-color`, `--pc-accent-hover` → `--pc-primary-bg-subtle`, `--pc-danger`
+  → `--pc-danger-color`; dropped `--base-focus-ring-color` / `--base-inverse-bg` (removed in 2.0). The old
+  names were defined only by keen-docs' own dark palette, so under an installed theme (cobalt2)
+  everything fell back to light literals: white-on-white callouts, default-blue links. The
+  per-doc_set `accent` now writes the 2.0 names.
+- Links (body + footer) read `--pc-link-color`; `.km-card__header` sits on the primary fill with the
+  derived `--base-on-primary-text-color`.
+- `kd-checkbox` re-copied from pure-admin's `.pa-checkbox`: the tick is the shared `--base-icon-check`
+  mask in `--base-on-primary-text-color` (was a CSS border tick hardcoded `#fff` — white on
+  cobalt2's yellow), with `--kd-checkbox-*` tokens.
+
+### Fixed — code blocks and footer links
+
+- The global `code{…}` chip style also hit `pre > code`, drawing stray bars; scoped to
+  `:not(pre) > code`. Lumis' per-line `div.l-line` blocks plus its newline separators doubled every
+  line inside `<pre>`; the lines are now inline.
+- Footer centre links had no gap ("Theme DesignerAll components").
+
 ### Added — browser e2e suite (Playwright, 2026-11-28)
 
 - **`e2e/`** — 25 specs over the real harness (`/web-multiselect`, seeded DB): pure-css script order

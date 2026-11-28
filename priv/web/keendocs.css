@@ -13,12 +13,12 @@
    @keenmate/pure-css --base-* contract so a doc_set's theme drives them (with the
    original KeenMate values as fallbacks when base.css isn't loaded, e.g. the POC). */
 :root {
-  --kd-primary: var(--base-accent-color, #00a7e1);
+  --kd-primary: var(--base-primary-color, #00a7e1);
   --kd-secondary: var(--base-text-color-1, #003459);
   --kd-border: var(--base-border-color, #dee2e6);
   --kd-bg: var(--base-main-bg, #ffffff);
   --kd-muted: var(--base-text-color-2, #6c757d);
-  --kd-accent-blue: var(--base-accent-color, #0d6efd);
+  --kd-accent-blue: var(--base-primary-color, #0d6efd);
   --kd-accent-green: var(--base-success-color, #198754);
   --kd-accent-cyan: var(--base-info-color, #0dcaf0);
 }
@@ -56,16 +56,16 @@ body {
 
 /* ---- card / callout (KeenMarkdown.Extensions.Blocks) ---- */
 .km-card { border: 1px solid var(--kd-border); border-radius: 0.8rem; overflow: hidden; background: var(--kd-bg); }
-/* Filled header — use the INVERSE surface (dark in both light & dark themes), not a text
-   colour. `--kd-secondary` is `--base-text-color-1`, which flips light in dark mode → white
-   text on a light bar. `--base-inverse-bg` stays dark, so white text always reads. */
-.km-card__header { background: var(--base-inverse-bg, #003459); color: #fff; padding: 0.96rem 1.6rem; font-weight: 600; }
+/* Filled header on the brand fill. The text is pure-css's derived on-fill colour
+   (--base-on-primary-text-color: black or white by APCA against the fill), so it reads on any
+   theme's primary — a hardcoded #fff would vanish on a light fill such as cobalt2's yellow. */
+.km-card__header { background: var(--base-primary-color, #003459); color: var(--base-on-primary-text-color, #fff); padding: 0.96rem 1.6rem; font-weight: 600; }
 .km-card__body { padding: 1.6rem; }
 
-.km-callout { border-left: 4px solid var(--base-info-color, var(--kd-primary)); border-radius: 0.6rem; padding: 1.44rem 1.6rem; margin: 2rem 0; background: var(--base-info-bg-light, #e7f6fc); }
+.km-callout { border-left: 4px solid var(--base-info-color, var(--kd-primary)); border-radius: 0.6rem; padding: 1.44rem 1.6rem; margin: 2rem 0; background: var(--base-info-bg-subtle, #e7f6fc); }
 .km-callout__title { font-weight: 600; margin-bottom: 0.4rem; }
-.km-callout--warning { border-left-color: var(--base-warning-color, #ffc107); background: var(--base-warning-bg-light, #fff8e6); }
-.km-callout--danger  { border-left-color: var(--base-danger-color, #dc3545); background: var(--base-danger-bg-light, #fdecee); }
+.km-callout--warning { border-left-color: var(--base-warning-color, #ffc107); background: var(--base-warning-bg-subtle, #fff8e6); }
+.km-callout--danger  { border-left-color: var(--base-danger-color, #dc3545); background: var(--base-danger-bg-subtle, #fdecee); }
 .km-callout__body > :first-child { margin-top: 0; }
 .km-callout__body > :last-child { margin-bottom: 0; }
 
@@ -75,12 +75,12 @@ body {
 .kd-demo-source { margin-top: 0.8rem; font-size: 1.36rem; }
 .kd-demo-source summary { cursor: pointer; color: var(--kd-muted); }
 .kd-out { margin-top: 1.2rem; padding: 0.96rem 1.28rem; background: #0d1117; color: #c9d1d9; border-radius: 0.6rem; font-size: 1.28rem; white-space: pre-wrap; }
-.kd-demo-orphan { border-left: 4px solid var(--base-danger-color, #dc3545); background: var(--base-danger-bg-light, #fdecee); padding: 1.2rem 1.6rem; border-radius: 0.6rem; font-size: 1.44rem; }
+.kd-demo-orphan { border-left: 4px solid var(--base-danger-color, #dc3545); background: var(--base-danger-bg-subtle, #fdecee); padding: 1.2rem 1.6rem; border-radius: 0.6rem; font-size: 1.44rem; }
 
 /* ---- keen-phoenix-svelte islands (KeenDocs.Extensions.App) ---- */
 [data-app] { min-height: 4.8rem; }
 [data-app]:empty { border: 1px dashed var(--kd-border); border-radius: 0.6rem; }
-.kd-app-error { border-left: 4px solid var(--base-danger-color, #dc3545); background: var(--base-danger-bg-light, #fdecee); padding: 1.2rem 1.6rem; border-radius: 0.6rem; font-size: 1.44rem; }
+.kd-app-error { border-left: 4px solid var(--base-danger-color, #dc3545); background: var(--base-danger-bg-subtle, #fdecee); padding: 1.2rem 1.6rem; border-radius: 0.6rem; font-size: 1.44rem; }
 
 /* ---- mermaid (renders into the <pre> in place) ---- */
 pre.mermaid { border: 1px solid var(--kd-border); border-radius: 0.8rem; padding: 1.6rem; background: var(--kd-bg); text-align: center; }
@@ -100,6 +100,10 @@ h1:hover > a.anchor, h2:hover > a.anchor, h3:hover > a.anchor, h4:hover > a.anch
 
 /* ---- code blocks (MDEx inline-styled <pre>; this only adds chrome, not colours) ---- */
 .km-code pre, pre { border-radius: 0.8rem; padding: 1.6rem; overflow: auto; font-size: 1.36rem; border: 1px solid var(--kd-border); }
+/* Lumis wraps every source line in a block <div class="l-line"> and separates them with a literal
+   newline. Inside a <pre> that newline is a line break of its own, so block lines would render each
+   line followed by a blank one; inline lines let the newline be the only break. */
+pre > code .l-line { display: inline; }
 :not(pre) > code { background: var(--base-subtle-bg, #eef1f4); padding: 0.16rem 0.56rem; border-radius: 0.4rem; font-size: .85em; }
 
 table { border-collapse: collapse; width: 100%; margin: 1.6rem 0; }

@@ -3,18 +3,20 @@
  *
  * A floating offcanvas drawer (keen-docs' own `.kd-settings-panel` chrome, styled by keendocs-components.css) that
  * drives the reader-facing preferences keen-docs actually supports: theme, appearance
- * (light/dark/auto), font size, font family, and the sidebar (docked/hidden + drag-to-resize). Those
- * persist to localStorage under `kd-*` keys and apply WITHOUT a reload — except the THEME, which is a
- * `kd-theme` COOKIE plus a reload: a theme also carries a server-side render contract (layout, TOC,
- * mode lock), so the server must re-render the page for colours and layout to stay consistent.
+ * (light/dark/auto), font size, layout + content width, font family, and the sidebar (docked/hidden +
+ * drag-to-resize). Most persist to localStorage under `kd-*` keys and apply WITHOUT a reload. Three are
+ * COOKIES instead, because the server renders them: the THEME (`kd-theme`, plus a reload — a theme
+ * also carries a server-side render contract: layout, TOC, mode lock) and the two WIDTHS (`kd-layout`
+ * / `kd-content` — plain body classes, so they are flipped live here and the cookie only makes the
+ * next server render match, with no flash).
  *
  * Split of responsibilities: mode + font-size are restored PRE-PAINT by the inline head script
  * (both toggle a class on <html>, so restoring them late would reflow) — this script only reflects
  * them into the controls. Font-family and the sidebar states are restored here.
  *
  * This is keen-docs' own script (its control set differs from pure-admin's demo panel — the theme
- * list is server-rendered rather than fetched from manifests, and there are no container width, RTL
- * or profile options), so it is NOT vendored from pure-admin.
+ * list is server-rendered rather than fetched from manifests, and there are no RTL or profile
+ * options), so it is NOT vendored from pure-admin.
  */
 (function () {
   'use strict';
@@ -63,6 +65,14 @@
       : THEME_COOKIE + '=; path=/; max-age=0; SameSite=Lax';
   }
 
+  // The page-width cookies (KeenDocs.Web.LayoutWidth). Same shape as the theme cookie; "" (follow the
+  // site) deletes it.
+  function setCookie(name, val) {
+    document.cookie = val
+      ? name + '=' + encodeURIComponent(val) + '; path=/; max-age=31536000; SameSite=Lax'
+      : name + '=; path=/; max-age=0; SameSite=Lax';
+  }
+
   function ready(fn) {
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fn);
     else fn();
@@ -79,6 +89,8 @@
     var modeSel = document.getElementById('kdModeSelector');
     var fontSizeSel = document.getElementById('kdFontSizeSelector');
     var fontFamilySel = document.getElementById('kdFontFamilySelector');
+    var containerSel = document.getElementById('kdContainerWidthSelector');
+    var contentSel = document.getElementById('kdContentWidthSelector');
     var behaviorSel = document.getElementById('kdSidebarBehaviorSelector');
     var resizableChk = document.getElementById('kdSidebarResizable');
     var resetBtn = document.getElementById('kdResetSettings');
@@ -176,6 +188,33 @@
       });
     }
 
+    // ── layout + content width (server-rendered body classes, flipped live) ──────
+    // The selects arrive with the reader's choice selected ("" = site default), and data-kd-site names
+    // the value "" stands for. Container = pure-css's pc-container-<size> ("fluid" = none); content =
+    // keen-docs' kd-content--<value>. fit.js re-measures the navbar on viewport:resize only, so a
+    // container change notifies it the same way the window would.
+    var CONTAINER_SIZES = ['sm', 'md', 'lg', 'xl', '2xl'];
+    function applyContainer(size) {
+      CONTAINER_SIZES.forEach(function (s) {
+        body.classList.remove('pc-container-' + s);
+      });
+      if (CONTAINER_SIZES.indexOf(size) !== -1) body.classList.add('pc-container-' + size);
+      if (window.pureCss && pureCss.events) pureCss.events.emit('viewport:resize', pureCss.viewport);
+    }
+    function applyContent(width) {
+      body.classList.remove('kd-content--readable', 'kd-content--full');
+      body.classList.add('kd-content--' + width);
+    }
+    function bindWidth(sel, cookie, apply) {
+      if (!sel) return;
+      sel.addEventListener('change', function () {
+        setCookie(cookie, sel.value);
+        apply(sel.value || sel.getAttribute('data-kd-site'));
+      });
+    }
+    bindWidth(containerSel, 'kd-layout', applyContainer);
+    bindWidth(contentSel, 'kd-content', applyContent);
+
     // ── font family (--base-font-family override) ─────────────────────────────
     function applyFontFamily(family) {
       if (family && family !== 'default' && FONT_STACKS[family]) {
@@ -251,6 +290,8 @@
       resetBtn.addEventListener('click', function () {
         ['kd-mode', 'kd-font-size', 'kd-font-family', 'kd-sidebar-hidden', 'kd-sidebar-resizable', 'sidebar-width'].forEach(drop);
         setThemeCookie('');
+        setCookie('kd-layout', '');
+        setCookie('kd-content', '');
         var sr = sidebarResize();
         if (sr && sr.reset) sr.reset();
         location.reload();

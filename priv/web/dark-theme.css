@@ -19,7 +19,6 @@ html.pc-mode-dark {
   --base-main-bg: #242424;
   --base-subtle-bg: #333333;
   --base-elevated-bg: #2e2e2e;
-  --base-inverse-bg: #0d0d0d;
   --base-overlay-bg: rgba(0, 0, 0, 0.6);
   --base-shadow-color: rgba(0, 0, 0, 0.5);
   --base-hover-bg: #353535;
@@ -31,7 +30,7 @@ html.pc-mode-dark {
   --base-text-color-2: #b8b8b8;
   --base-text-color-3: #8a8a8a;
   --base-text-color-4: #6a6a6a;
-  --base-text-color-on-accent: #0d1117;
+  --base-on-primary-text-color: #0d1117;
 
   /* borders */
   --base-border-color: #404040;
@@ -39,7 +38,7 @@ html.pc-mode-dark {
 
   /* inputs / dropdowns / tooltip */
   --base-input-bg: #2e2e2e;
-  --base-input-color: #f2f2f2;
+  --base-input-text-color: #f2f2f2;
   --base-input-border: 1px solid #4a4a4a;
   --base-input-border-hover: 1px solid #5a5a5a;
   --base-input-placeholder-color: #7a7a7a;
@@ -49,24 +48,23 @@ html.pc-mode-dark {
   --base-tooltip-bg: #0d0d0d;
 
   /* brand accent, brightened for dark; keeps the doc's hue via --kd-doc-accent */
-  --base-accent-color:        color-mix(in srgb, var(--kd-doc-accent, #4dabf7) 60%, #fff);
-  --base-accent-color-hover:  color-mix(in srgb, var(--kd-doc-accent, #4dabf7) 72%, #fff);
-  --base-accent-color-active: color-mix(in srgb, var(--kd-doc-accent, #4dabf7) 84%, #fff);
-  --base-accent-color-light:  color-mix(in srgb, var(--kd-doc-accent, #4dabf7) 16%, transparent);
-  --base-focus-ring-color:    var(--kd-doc-accent, #4dabf7);
+  --base-primary-color:        color-mix(in srgb, var(--kd-doc-accent, #4dabf7) 60%, #fff);
+  --base-primary-color-hover:  color-mix(in srgb, var(--kd-doc-accent, #4dabf7) 72%, #fff);
+  --base-primary-color-active: color-mix(in srgb, var(--kd-doc-accent, #4dabf7) 84%, #fff);
+  --base-primary-bg-subtle:  color-mix(in srgb, var(--kd-doc-accent, #4dabf7) 16%, transparent);
 
   /* contextual tints a touch stronger so callouts read on dark */
-  --base-success-bg-light: rgba(34, 197, 94, 0.16);
-  --base-warning-bg-light: rgba(249, 115, 22, 0.16);
-  --base-danger-bg-light:  rgba(239, 68, 68, 0.16);
-  --base-info-bg-light:    rgba(23, 162, 184, 0.16);
+  --base-success-bg-subtle: rgba(34, 197, 94, 0.16);
+  --base-warning-bg-subtle: rgba(249, 115, 22, 0.16);
+  --base-danger-bg-subtle:  rgba(239, 68, 68, 0.16);
+  --base-info-bg-subtle:    rgba(23, 162, 184, 0.16);
 
   /* The matching TEXT tier for those tints. pure-css ships --base-*-text tuned for a LIGHT tint
      (#155724 dark green and friends), which would be near-invisible on the dark tints above, so a
      dark theme has to supply its own pair. Light 400-weight hues, legible at ~7:1 on the 0.16
      tints. Anything reading tint + text together (kd-badge pills, callouts) follows automatically. */
-  --base-success-text: #4ade80;
-  --base-warning-text: #fbbf24;
-  --base-danger-text:  #f87171;
-  --base-info-text:    #22d3ee;
+  --base-success-text-color: #4ade80;
+  --base-warning-text-color: #fbbf24;
+  --base-danger-text-color:  #f87171;
+  --base-info-text-color:    #22d3ee;
 }
