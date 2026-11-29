@@ -33,6 +33,7 @@ Who uses keen-docs, and for what. Each row names where it is built (or why it is
 |---|---|---|
 | Write markdown + `:::` directives (columns, cards, callouts, code, mermaid) | ✅ | §1 |
 | Mark a block as a live demo (`:::demo`) and attach behaviour (`:::run`) | ✅ | §2 |
+| Give a demo **declared controls** (`:::controls`): buttons, selects, segmented radios, checkboxes, inputs in one themed bar above it — bound to an attribute / property / method, or handled in `:::run` | ✅ | §2 |
 | Mount a compiled Svelte island when markup isn't enough (`:::app`) | ✅ | §2 |
 | Document the directive syntax itself (`:::code` showing a `:::demo` block verbatim) | ✅ | §1 raw-body directives |
 | Inspect what the search index extracted from my page | ✅ | 🔍 inspector |
@@ -91,7 +92,8 @@ Plug into the same behaviour; installed server-side; content repos stay pure dat
 | Directive | What it does | Status |
 |---|---|---|
 | `:::demo` | Mounts the raw markup **live** + shows its source (raw body) | ✅ |
-| `:::run` | Behavior JS bound to the **preceding** demo, emitted to the footer | ✅ |
+| `:::run` | Behavior JS bound to the **preceding** demo, emitted to the footer; `out()` prints into the demo's live pane, `control(name, fn)` reads its controls | ✅ |
+| `:::controls` | A YAML list of controls for the preceding demo, drawn **inside** it above the live area and kept out of its source. Paired on the whole tree before rendering (no client-side moving); a stray or malformed block shows why. Runtime: `priv/web/keendocs/demo-controls.js`, loaded once per page | ✅ |
 | `:::code{lang=…}` | Copyable highlighted source (no execution) — via the lib's Code ext | ✅ |
 | `cdn_package` | Loads the documented `web-*` component from jsdelivr, **pinned to the doc version** — or, for a path starting with `/`, a build shipped in the content bundle | ✅ |
 | `:::app` + `:::props` + `:::placeholder` | keen-phoenix-svelte **island mounts live** on a plain (non-LiveView) page | ✅ |

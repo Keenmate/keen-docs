@@ -53,7 +53,7 @@ defmodule KeenDocs.POC do
         </header>
     #{toc(output)}#{Output.body_html(output)}
       </main>
-    #{Output.footer_html(output)}</body>
+    #{standalone_footer(output)}</body>
     </html>
     """
   end
@@ -72,5 +72,15 @@ defmodule KeenDocs.POC do
       end)
 
     ~s(<nav class="kd-toc" aria-label="On this page"><ul>#{items}</ul></nav>\n)
+  end
+
+  # The page is a standalone file (opened from disk), so a site-relative keen-docs script — the
+  # :::controls runtime — is inlined from priv/web, as the CSS above is.
+  defp standalone_footer(output) do
+    String.replace(
+      Output.footer_html(output),
+      ~s(<script type="module" src="/keendocs/demo-controls.js"></script>),
+      ~s(<script type="module">#{File.read!("priv/web/keendocs/demo-controls.js")}</script>)
+    )
   end
 end

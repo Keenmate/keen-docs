@@ -35,6 +35,15 @@ nor turned into a stray grid cell.
 :::run
 el.addEventListener('change', (e) => out({ values: e.detail.selectedValues }));
 :::
+:::controls
+- type: text
+  label: search-placeholder
+  attribute: search-placeholder
+  value: Pick languages…
+- type: checkbox
+  label: show-checkboxes
+  attribute: show-checkboxes
+:::
 :::
 
 :::col{title="Controls"}

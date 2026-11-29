@@ -75,6 +75,24 @@ body {
 .kd-demo-source { margin-top: 0.8rem; font-size: 1.36rem; }
 .kd-demo-source summary { cursor: pointer; color: var(--kd-muted); }
 .kd-out { margin-top: 1.2rem; padding: 0.96rem 1.28rem; background: #0d1117; color: #c9d1d9; border-radius: 0.6rem; font-size: 1.28rem; white-space: pre-wrap; }
+/* The :::controls bar (KeenDocs.Extensions.DemoControls) — a tab-like strip fused to the top of
+   the live area: the demo's knobs, never part of its source. Theme tokens only, so it follows the
+   doc set's palette and dark mode. */
+.kd-demo-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.8rem 1.6rem; padding: 0.96rem 1.6rem; border: 1px solid var(--kd-border); border-bottom: 0; border-radius: 0.6rem 0.6rem 0 0; background: var(--base-subtle-bg, #f1f5f9); font-size: 1.36rem; }
+.kd-demo-controls + .kd-demo-live { border-top-left-radius: 0; border-top-right-radius: 0; }
+.kd-demo-control { display: inline-flex; align-items: center; gap: 0.64rem; margin: 0; }
+.kd-demo-control__label { color: var(--base-text-color-2, #64748b); font-size: 1.28rem; font-weight: 600; }
+.kd-demo-control__input { height: 3rem; padding: 0 0.8rem; border: 1px solid var(--base-border-color, #cbd5e1); border-radius: var(--pc-border-radius, 6px); background: var(--base-main-bg, #fff); color: var(--base-text-color-1, #1a2233); font: inherit; font-size: 1.36rem; color-scheme: light dark; }
+.kd-demo-control__input:focus-visible, .kd-demo-control__segment input:focus-visible + span { outline: 2px solid var(--base-primary-color, #2563eb); outline-offset: 1px; }
+.kd-demo-control__segments { display: inline-flex; border: 1px solid var(--base-border-color, #cbd5e1); border-radius: var(--pc-border-radius, 6px); overflow: hidden; }
+.kd-demo-control__segment { margin: 0; cursor: pointer; }
+.kd-demo-control__segment + .kd-demo-control__segment { border-inline-start: 1px solid var(--base-border-color, #cbd5e1); }
+.kd-demo-control__segment input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.kd-demo-control__segment span { display: block; padding: 0.48rem 1.04rem; background: var(--base-main-bg, #fff); color: var(--base-text-color-1, #1a2233); font-size: 1.28rem; line-height: 1.6; }
+.kd-demo-control__segment input:checked + span { background: var(--base-primary-color, #2563eb); color: var(--base-on-primary-text-color, #fff); }
+.kd-demo-control--check { cursor: pointer; }
+.kd-demo-control--check input { accent-color: var(--base-primary-color, #2563eb); width: 1.6rem; height: 1.6rem; margin: 0; }
+.kd-out--first { margin-top: 0; }
 .kd-demo-orphan { border-left: 4px solid var(--base-danger-color, #dc3545); background: var(--base-danger-bg-subtle, #fdecee); padding: 1.2rem 1.6rem; border-radius: 0.6rem; font-size: 1.44rem; }
 
 /* ---- keen-phoenix-svelte islands (KeenDocs.Extensions.App) ---- */

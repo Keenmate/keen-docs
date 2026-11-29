@@ -6,6 +6,45 @@ everything lives under Unreleased until the first tagged version.
 
 ## [Unreleased]
 
+### Added — `:::controls`: declared demo controls (2026-11-29)
+
+A demo's knobs used to be hand-written `<button>`s and `<select>`s inside its markup — unthemed, a
+different look on every page, and shown in the demo's "source" as if they were the component's
+usage. `:::controls` declares them instead (`KeenDocs.Extensions.DemoControls`):
+
+```
+:::controls
+- type: button
+  label: Open the Numbers context
+  call: controller.openWith
+  args: [":n 1"]
+- type: radio
+  label: open-key
+  attribute: open-key
+  options: [k, p, { label: "(off)", value: "" }]
+- type: select
+  label: labels
+  name: lang          # handled in :::run with control("lang", fn)
+  options: [{ label: English, value: en }, { label: Čeština, value: cs }]
+:::
+```
+
+- Types `button`, `select`, `radio` (segmented), `checkbox`, `text`, `number`; bindings
+  `attribute:` / `property:` / `call:` + `args:` need no JS, anything else goes through
+  `control(name, fn)` in `:::run` (current value at once, then every change).
+- Drawn **inside** the demo, above its live area, in one theme-token bar (light and dark). The
+  pairing runs on the whole tree in the demo extension's `document/3`, so a `:::controls` may sit
+  before or after the `:::run` and nothing is moved in the browser; output stays deterministic.
+- Mistakes show on the page: a stray block, prose between demo and controls, an unknown type, a
+  missing label, two bindings, a select without options, a body that isn't a YAML list.
+- One runtime module, `priv/web/keendocs/demo-controls.js`, loaded once per page that has a bar
+  (inlined into the standalone POC page). No globals: state lives on the bar element.
+- `out()` now prints into the demo's live pane (it used to land under "source"); a component with
+  no box of its own (a palette) leaves the log flush with the pane's top.
+- The web-commandpalette docs use it on all four demos (plus `open-key`, `display` and
+  `search-debounce` as attribute bindings); `priv/content/form-integration.md` drives a real
+  `<web-multiselect>`'s `search-placeholder` / `show-checkboxes`. 13 tests.
+
 ### Added — a real content repo: `../web-commandpalette-docs` (2026-11-29)
 
 The first doc set written for a real component rather than a stand-in, in its own content repo

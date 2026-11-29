@@ -551,6 +551,9 @@ All planned POCs are proven.
    regions already map onto a layout's head/body/footer slots. The P1 spike (`tmp/keen_docs_p1`) remains the
    HEEx/LiveView template.
 2. **Tabbed code** (`:::code{tabs}` + per-tab markers, see §7) to replace the POC's `<details>` source view.
+   ✅ **Declared demo controls** (`:::controls`, a YAML list bound to attributes / properties / methods
+   or to `control()` in `:::run`) — the control half of a playground; the showcase's DemoPlaygrounds
+   map onto `:::demo` + `:::controls` + `:::run`.
 3. ✅ **Content bundle + manifest format** (folder-per-version) — [`docs/content-bundle.md`](./docs/content-bundle.md).
 4. ✅ **`keendocs` CLI** (Node, [`cli/`](./cli)) — `validate` / `pack` / `publish`; `init`/`dev`/`themes install` later.
 5. ✅ **Ingestion + storage** — `POST /api/doc-sets/upload` → `KeenDocs.Publish.Bundle` + `Ingest`
@@ -559,7 +562,8 @@ All planned POCs are proven.
 7. **Generic demo endpoints** — the data-shape API (list/search, tree, sandbox, temporal).
 8. **Auth + profiles/favorites/notes** (keen-auth-permissions).
 9. **API Reference generator** from `custom-elements.json`.
-10. **Port `web-multiselect-showcase`** as the first real content repo (dogfood).
+10. **Port `web-multiselect-showcase`** (dogfood). The first real content repo is
+    [`../web-commandpalette-docs`](../web-commandpalette-docs).
 
 ## Related repos
 
