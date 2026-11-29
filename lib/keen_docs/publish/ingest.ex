@@ -67,7 +67,7 @@ defmodule KeenDocs.Publish.Ingest do
     nav = sync_nav(ctx, b.nav)
 
     changed? =
-      set_changed? or changed?(set_assets) or (shared && shared.verdict == "updated") or nav.changed or
+      set_changed? or changed?(set_assets) or (shared != nil and shared.verdict == "updated") or nav.changed or
         Enum.any?(variants, fn {_, v} -> v.verdict == "updated" end)
 
     %{

@@ -1,0 +1,6 @@
+{
+  "title": "1.x",
+  "maturity": "rc",
+  "appliesTo": ["^1.0.0-rc01"],
+  "sortOrder": 100
+}

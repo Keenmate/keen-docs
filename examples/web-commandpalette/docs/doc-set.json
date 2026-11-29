@@ -1,0 +1,18 @@
+{
+  "code": "web-commandpalette",
+  "title": "Web Command Palette",
+  "kind": "component",
+  "description": "A framework-agnostic command palette web component: commands with multi-step wizards, scoped and global search, favorites and recents, full keyboard control.",
+  "home": "index",
+  "packages": [{ "ecosystem": "npm", "name": "@keenmate/web-commandpalette", "primary": true }],
+  "defaultVariant": "1.x",
+  "variants": ["1.x"],
+  "settings": {
+    "author": "KeenMate",
+    "repository": "https://github.com/Keenmate/web-commandpalette",
+    "theme": { "accent": "#6d28d9", "logo": "assets/logo.svg" },
+    "layout": { "container": "fluid", "content": "readable" },
+    "header_links": [{ "label": "GitHub", "url": "https://github.com/Keenmate/web-commandpalette", "icon": "github" }],
+    "footer": { "copyright": "© KeenMate. MIT-licensed.", "links": [] }
+  }
+}

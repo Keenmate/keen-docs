@@ -1,0 +1,58 @@
+[
+  {
+    "id": 1001,
+    "customer": "John Doe",
+    "total": "$1,234.56",
+    "items": 2,
+    "status": "Shipped"
+  },
+  {
+    "id": 1002,
+    "customer": "Jane Smith",
+    "total": "$567.89",
+    "items": 1,
+    "status": "Processing"
+  },
+  {
+    "id": 1003,
+    "customer": "Bob Johnson",
+    "total": "$2,345.67",
+    "items": 5,
+    "status": "Delivered"
+  },
+  {
+    "id": 1004,
+    "customer": "Alice Williams",
+    "total": "$890.12",
+    "items": 3,
+    "status": "Pending"
+  },
+  {
+    "id": 1005,
+    "customer": "Charlie Brown",
+    "total": "$456.78",
+    "items": 2,
+    "status": "Shipped"
+  },
+  {
+    "id": 1006,
+    "customer": "Diana Prince",
+    "total": "$3,456.89",
+    "items": 7,
+    "status": "Processing"
+  },
+  {
+    "id": 1007,
+    "customer": "Eve Davis",
+    "total": "$123.45",
+    "items": 1,
+    "status": "Cancelled"
+  },
+  {
+    "id": 1008,
+    "customer": "Frank Miller",
+    "total": "$678.90",
+    "items": 4,
+    "status": "Delivered"
+  }
+]

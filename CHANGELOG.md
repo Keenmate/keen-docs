@@ -6,6 +6,25 @@ everything lives under Unreleased until the first tagged version.
 
 ## [Unreleased]
 
+### Added — a real content repo: `examples/web-commandpalette` (2026-11-29)
+
+The first doc set written for a real component rather than a stand-in: `@keenmate/web-commandpalette`,
+five pages (overview, commands & wizards, search, labels & i18n, reference) with four live demos.
+The demos talk to the docs server: the wizard's live branch step and the search provider `fetch`
+JSON shipped in the bundle's `assets/data/`, with `AbortSignal` passed through and every provider
+call logged on the page.
+
+- **`cdn_package`** — a `cdn.script` / `cdn.style` path starting with a single `/` is a same-origin
+  URL used as given, so a page can load a build shipped in its own bundle. npm has the palette's
+  rc02, the repo is at rc03 (breaking renames), so the docs ship the rc03 `dist` as an asset; moving
+  to jsdelivr later is a one-line front-matter change. `//host` stays a package path.
+
+### Fixed
+
+- **Ingest** — re-publishing a bundle with no `shared/` folder crashed with a 500
+  (`BadBooleanError`: `nil && …` fed to `or`); the first publish hid it because the doc set
+  counted as changed. Regression test in `ingest_test.exs`.
+
 ### Added — publishing: the `keendocs` CLI and the ingest endpoint (2026-11-29)
 
 Content no longer has to be seeded by SQL: a content repo publishes itself. Format and contract in

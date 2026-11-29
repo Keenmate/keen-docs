@@ -13,7 +13,10 @@ defmodule KeenDocs.Extensions.CdnPackage do
         style: "dist/style.css"
 
   `script` and `style` are paths within the package; each is emitted only if present,
-  so a package with no stylesheet simply declares none. Both are registered as keyed
+  so a package with no stylesheet simply declares none. A path starting with a single `/`
+  is a same-origin URL used as given — a build shipped in the content bundle's `assets/`
+  (`/web-commandpalette/1.x/_assets/web-commandpalette.js`) for a release not on npm yet,
+  so moving to the CDN later is a one-line front-matter change. Both are registered as keyed
   assets, which keeps them ahead of any demo `run` script in the footer ordering.
   """
 
@@ -46,10 +49,18 @@ defmodule KeenDocs.Extensions.CdnPackage do
     do: Context.put_asset(ctx, key, region, build.(path))
 
   defp stylesheet(base, path),
-    do: ~s(<link rel="stylesheet" href="#{HTML.esc("#{base}/#{path}")}" />\n)
+    do: ~s(<link rel="stylesheet" href="#{HTML.esc(url(base, path))}" />\n)
 
   defp module_script(base, path),
-    do: ~s(<script type="module" src="#{HTML.esc("#{base}/#{path}")}"></script>\n)
+    do: ~s(<script type="module" src="#{HTML.esc(url(base, path))}"></script>\n)
+
+  # `/x` is same-origin and used as given; `//host` is protocol-relative (another origin), so
+  # it stays a path within the package like anything else.
+  defp url(base, "/" <> rest = path) do
+    if String.starts_with?(rest, "/"), do: "#{base}#{path}", else: path
+  end
+
+  defp url(base, path), do: "#{base}/#{path}"
 
   # `uses:` may name the package directly or carry it under a `package:` key.
   defp package(meta) do

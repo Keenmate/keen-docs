@@ -30,6 +30,21 @@ defmodule KeenDocs.Extensions.CdnPackageTest do
     refute Output.head_html(out) =~ "stylesheet"
   end
 
+  test "a path starting with / is a same-origin URL, used as given" do
+    meta = %{"uses" => "@keenmate/web-x", "version" => "1.0.0", "cdn" => %{"script" => "/web-x/1.x/_assets/web-x.js"}}
+    head = render("text\n", meta: meta) |> Output.head_html()
+
+    assert head =~ ~s(src="/web-x/1.x/_assets/web-x.js")
+    refute head =~ "jsdelivr"
+  end
+
+  test "a protocol-relative path stays inside the package" do
+    meta = %{"uses" => "@keenmate/web-x", "cdn" => %{"script" => "//evil.example/x.js"}}
+    head = render("text\n", meta: meta) |> Output.head_html()
+
+    assert head =~ ~s(src="https://cdn.jsdelivr.net/npm/@keenmate/web-x//evil.example/x.js")
+  end
+
   test "does nothing when the page documents no package" do
     out = render("text\n", meta: %{})
 

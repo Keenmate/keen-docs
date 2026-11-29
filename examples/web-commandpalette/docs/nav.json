@@ -1,0 +1,15 @@
+[
+  { "section": "Getting started", "items": [
+    { "label": "Overview", "page": "index" }
+  ]},
+  { "section": "Guides", "items": [
+    { "label": "Commands & wizards", "page": "guides/commands" },
+    { "label": "Search", "page": "guides/search" },
+    { "label": "Labels & i18n", "page": "guides/labels" }
+  ]},
+  { "section": "Reference", "items": [
+    { "label": "Events & attributes", "page": "reference" },
+    { "label": "npm package ↗", "url": "https://www.npmjs.com/package/@keenmate/web-commandpalette" },
+    { "label": "Source ↗", "url": "https://github.com/Keenmate/web-commandpalette" }
+  ]}
+]

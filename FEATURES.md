@@ -93,7 +93,7 @@ Plug into the same behaviour; installed server-side; content repos stay pure dat
 | `:::demo` | Mounts the raw markup **live** + shows its source (raw body) | ✅ |
 | `:::run` | Behavior JS bound to the **preceding** demo, emitted to the footer | ✅ |
 | `:::code{lang=…}` | Copyable highlighted source (no execution) — via the lib's Code ext | ✅ |
-| `cdn_package` | Loads the documented `web-*` component from jsdelivr, **pinned to the doc version** | ✅ |
+| `cdn_package` | Loads the documented `web-*` component from jsdelivr, **pinned to the doc version** — or, for a path starting with `/`, a build shipped in the content bundle | ✅ |
 | `:::app` + `:::props` + `:::placeholder` | keen-phoenix-svelte **island mounts live** on a plain (non-LiveView) page | ✅ |
 
 > The old fence *role-flags* (`demo`/`run`/`example`) are **retired**. The fence header used to

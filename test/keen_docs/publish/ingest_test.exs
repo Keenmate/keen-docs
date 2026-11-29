@@ -43,6 +43,25 @@ defmodule KeenDocs.Publish.IngestTest do
     assert again.nav.changed == false
   end
 
+  test "a bundle without shared/ re-publishes as unchanged" do
+    no_shared =
+      files()
+      |> Map.reject(fn {p, _} -> String.starts_with?(p, "shared/") end)
+      |> Map.update!("nav.json", fn bin ->
+        bin
+        |> Jason.decode!()
+        |> Enum.map(fn s -> Map.update!(s, "items", &Enum.reject(&1, fn i -> i["page"] == "shared:changelog" end)) end)
+        |> Jason.encode!()
+      end)
+
+    {:ok, first} = publish(no_shared)
+    assert first.verdict == "updated"
+    assert first.shared == nil
+
+    {:ok, again} = publish(no_shared)
+    assert again.verdict == "unchanged"
+  end
+
   test "a page the bundle no longer has is pruned; a changed page is re-stored" do
     {:ok, _} = publish(files())
 
