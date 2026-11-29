@@ -6,9 +6,10 @@ everything lives under Unreleased until the first tagged version.
 
 ## [Unreleased]
 
-### Added — a real content repo: `examples/web-commandpalette` (2026-11-29)
+### Added — a real content repo: `../web-commandpalette-docs` (2026-11-29)
 
-The first doc set written for a real component rather than a stand-in: `@keenmate/web-commandpalette`,
+The first doc set written for a real component rather than a stand-in, in its own content repo
+(sibling of this one, not inside it): `@keenmate/web-commandpalette`,
 five pages (overview, commands & wizards, search, labels & i18n, reference) with four live demos.
 The demos talk to the docs server: the wizard's live branch step and the search provider `fetch`
 JSON shipped in the bundle's `assets/data/`, with `AbortSignal` passed through and every provider
@@ -21,6 +22,12 @@ call logged on the page.
 
 ### Fixed
 
+- **Sidebar alignment** — section headings and the version label now start at the link text's edge
+  (one `--pc-sidebar-inset`, default 1.1rem), as in pure-admin; they kept pure-css's 1.6rem while
+  keen-docs had narrowed the links, so headings sat further right than the items under them.
+- **Navbar brand** — the doc set suffix beside the wordmark gets its own gap (`keen-docs  / WEB
+  COMMAND PALETTE`, not `keen-docs/ WEB…`), and the brand colours fall back to the `--base-text-color-*`
+  tokens instead of light-mode hex, so the wordmark stays readable in dark mode.
 - **Ingest** — re-publishing a bundle with no `shared/` folder crashed with a 500
   (`BadBooleanError`: `nil && …` fed to `or`); the first publish hid it because the doc set
   counted as changed. Regression test in `ingest_test.exs`.

@@ -153,5 +153,5 @@ preferences) lives in the memory dir indexed by
 
 `../keen-markdown` (**the extracted rendering engine — the core lives there now**) · `../svelte-docs`
 (predecessor) · `../keen-phoenix-svelte` (island mounter) · `../pure-admin-cli` (CLI to mirror) ·
-`../web-multiselect` (flagship web component, ships CEM) · `../keen-auth-permissions` (auth) ·
+`../web-multiselect` (flagship web component, ships CEM) · `../web-commandpalette-docs` (the first real content repo, published with `keendocs`) · `../keen-auth-permissions` (auth) ·
 `../cafeindustrial-cz` (Phoenix portal — a candidate second consumer of `keen_markdown`).

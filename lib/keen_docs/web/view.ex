@@ -1039,13 +1039,16 @@ defmodule KeenDocs.Web.View do
     /* ---- on-bar controls (the bar itself is pure-css default: --pc-navbar-bg) ---- */
     .kd-brand{display:flex;align-items:center}
     .kd-brand h1{font-size:1.68rem;margin:0;font-weight:700}
-    .kd-brand a{color:var(--pc-navbar-text,#0f172a)!important;text-decoration:none}
+    /* No logo: the doc set sits beside the wordmark ("keen-docs  / WEB COMMAND PALETTE"), so it needs its
+       own gap; with a logo it is the stacked second line of .kd-brand-label and keeps none. */
+    .kd-brand > .kd-brand-set{margin-inline-start:1rem;line-height:1}
+    .kd-brand a{color:var(--pc-navbar-text,var(--base-text-color-1))!important;text-decoration:none}
     .kd-brand-logo{display:inline-flex;align-items:center}
     .kd-brand-logo img{height:2.8rem;width:auto;display:block}
     /* stacked wordmark: theme label on top, doc_set as a small line beneath, a left rule dividing it
        from the logo. Sizes tunable via --pc-brand-* (defaults match the DHL mockup: 12px / 10px). */
-    .kd-brand-label{display:flex;flex-direction:column;justify-content:center;white-space:nowrap;margin-left:1rem;padding-left:1.1rem;border-left:2px solid var(--pc-brand-divider,var(--pc-border-color,rgba(0,0,0,.18)));font-family:var(--kd-heading-font,inherit);font-weight:800;font-size:var(--pc-brand-label-size,1.2rem);letter-spacing:.12em;line-height:1.18;text-transform:uppercase;color:var(--pc-navbar-text,#0f172a)}
-    .kd-brand-set{display:block;font-weight:600;font-size:var(--pc-brand-set-size,1rem);letter-spacing:.14em;text-transform:uppercase;color:var(--pc-navbar-text-secondary,#64748b)}
+    .kd-brand-label{display:flex;flex-direction:column;justify-content:center;white-space:nowrap;margin-left:1rem;padding-left:1.1rem;border-left:2px solid var(--pc-brand-divider,var(--pc-border-color,rgba(0,0,0,.18)));font-family:var(--kd-heading-font,inherit);font-weight:800;font-size:var(--pc-brand-label-size,1.2rem);letter-spacing:.12em;line-height:1.18;text-transform:uppercase;color:var(--pc-navbar-text,var(--base-text-color-1))}
+    .kd-brand-set{display:block;font-weight:600;font-size:var(--pc-brand-set-size,1rem);letter-spacing:.14em;text-transform:uppercase;color:var(--pc-navbar-text-secondary,var(--base-text-color-2))}
     .pc-navbar__burger{display:none} @media(max-width:768px){.pc-navbar__burger{display:flex}}
     /* The top nav is pure-css's own shell component (pc-navmenu > ul > li > a with
        pc-navmenu__dropdown); the harness only adds the dropdown caret.
@@ -1134,9 +1137,13 @@ defmodule KeenDocs.Web.View do
     .pc-layout__sidebar{width:var(--pc-local-sidebar-width);padding:var(--pc-sidebar-padding,1.8rem 1.4rem 3rem)}
     .pc-sidebar__nav{padding:var(--pc-sidebar-nav-padding,0)}
     .pc-sidebar__nav li{margin:var(--pc-sidebar-item-gap,0.1rem) 0}
-    .pc-sidebar__link,.pc-sidebar__toggle{padding:var(--pc-sidebar-link-padding,0.6rem 1.1rem);font-size:var(--pc-sidebar-link-font-size,1.4rem)}
+    .pc-sidebar__link,.pc-sidebar__toggle{padding:var(--pc-sidebar-link-padding,0.6rem var(--pc-sidebar-inset,1.1rem));font-size:var(--pc-sidebar-link-font-size,1.4rem)}
     .pc-sidebar__link .pc-sidebar__label{font-size:var(--pc-sidebar-link-font-size,1.4rem)}
-    /* section headings are native .pc-sidebar__section — pure-css owns their spacing/type */
+    /* One left text edge for the whole sidebar, as in pure-admin: section headings (type and vertical
+       rhythm stay pure-css's) and the version label start where the link text does. The links' inset
+       is narrower than pure-css's 1.6rem, so the headings have to follow it. */
+    .pc-sidebar__section{padding-inline:var(--pc-sidebar-inset,1.1rem)}
+    .kd-version-l{padding-inline-start:var(--pc-sidebar-inset,1.1rem)}
     .kd-version-l{display:flex;align-items:center;gap:0.8rem;font-size:1.088rem;text-transform:uppercase;letter-spacing:.05em;color:var(--base-text-color-3,#94a3b8);font-weight:700;margin:0 0 1.2rem}
     .kd-version{flex:1;padding:0.56rem 0.8rem;border:1px solid var(--base-border-color,#cbd5e1);border-radius:6px;background:var(--base-main-bg,#fff);font-size:1.36rem;color:var(--base-text-color-1,#1a2233);cursor:pointer}
     /* web-multiselect version control (a theme opts in via render-block versionControl) — a package pill wrapping the live component */
