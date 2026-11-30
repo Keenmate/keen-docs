@@ -40,7 +40,7 @@ Also in `.claude/rules/` (loaded automatically when editing the matching files):
 
 Historical / working notes (not references): [themes.md](./themes.md) (superseded by theming.md),
 [2026-09-24-navbar-fit-and-search.md](./2026-09-24-navbar-fit-and-search.md),
-[theme-stress-test-dhl.md](./theme-stress-test-dhl.md), [2026-11-30-demo-adapters-plan.md](./2026-11-30-demo-adapters-plan.md) (in discussion), and the upstream feedback files
+[theme-stress-test-dhl.md](./theme-stress-test-dhl.md), [2026-11-30-page-state-plan.md](./2026-11-30-page-state-plan.md) (in discussion), and the upstream feedback files
 [pure-css-feedback.md](./pure-css-feedback.md) / [pure-admin-feedback.md](./pure-admin-feedback.md).
 
 ## The repos
