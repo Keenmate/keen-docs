@@ -25,6 +25,8 @@ whole page; `:::when{state.control=value}` blocks show only while their conditio
   (`ControlsBar` draws a bar); the runtime is `priv/web/keendocs/controls.js`; bar classes are
   `kd-controls` / `kd-control*` (were `kd-demo-controls` / `kd-demo-control*`).
 - keen-markdown: directive attribute keys may contain dots.
+- keen-markdown: a mermaid diagram renders the first time it is shown — one in a branch that was
+  hidden at load used to render broken and never redraw.
 - Example doc set: `examples/complaint-handling`. Doc: `docs/page-state.md`.
 
 ### Added — `:::controls`: declared demo controls (2026-11-29)
