@@ -13,6 +13,10 @@ own asset stylesheet — binds to these, and never invents its own.
 Keeping this list stable is what lets any stylesheet render any page.
 
 ### Chrome — `kd-*` (emitted by `KeenDocs.Web.View`)
+
+> ⚠️ **Stale:** the shell and sidebar are now pure-css `pc-*` classes (`pc-app-header`, `pc-sidebar__*`, …); only the
+> `kd-*` additions below that still appear in `View` are current. See [web-layer.md](./web-layer.md).
+
 - Top bar: `.kd-top` › `.kd-brand`, `.kd-brand-set`, `.kd-top-link`, `.kd-dd`/`.kd-dd-menu`,
   `.kd-search` (input + button), `.kd-mode` (dark toggle)
 - Shell: `.kd-shell` › `.kd-side` (sidebar) + `.kd-main--doc` (doc) or `.kd-main` (plain)

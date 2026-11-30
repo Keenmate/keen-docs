@@ -1,5 +1,7 @@
 # keen-docs themes & rendering — mechanism plan
 
+> **The current reference is [`theming.md`](./theming.md).** This file is the original plan, kept for history.
+
 > ⚠️ **SUPERSEDED (2026-08-30) for the CSS/bundle half.** keen-docs is now **`@keenmate/pure-css`-only
 > with no pure-admin dependency**: the pc-\* app shell + JS runtime come from pure-css, chrome components
 > are keen-docs' own `kd-*` (`priv/web/keendocs-components.css`), and the **pure-admin theme stylesheet

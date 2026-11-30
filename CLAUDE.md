@@ -11,6 +11,10 @@ and render **real, live component demos that talk to a real server**.
 **Read [`DESIGN.md`](./DESIGN.md) first** — it holds the full vision, architecture decisions, the
 problems being fixed, and the roadmap. This file is only the working conventions.
 
+**How each block works** — authoring, demos, content repos, publishing, database, web layer,
+theming, testing — is one document each under [`docs/`](./docs/README.md). Read the one for the
+block you're touching; update it when you change that block.
+
 ## Current state: POC
 
 A plain **Mix** project (not `phx.new` yet) proving the markdown→live-docs pipeline. The rendering

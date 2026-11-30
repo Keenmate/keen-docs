@@ -1,10 +1,10 @@
 import Config
 
-# Tests run against the same `keen_docs` database as dev. The suite does not currently touch
-# Postgres (KeenDocs.Repo is supervised but the rendering tests are pure), so an unreachable
-# host does not fail the run — Postgrex retries in the background.
+# Tests run against the same `keen_docs` database as dev. The rendering tests are pure, but the
+# publish tests (ingest, upload API) write to it under their own doc-set codes and delete them
+# afterwards, so those need the DB reachable (see docs/testing.md).
 #
-# Point this at a throwaway database in `config/test.local.exs` if you add tests that write.
+# Point this at a throwaway database in `config/test.local.exs` to keep tests off the shared one.
 config :keen_docs, KeenDocs.Repo,
   hostname: "db-01.km8.local",
   port: 5432,
