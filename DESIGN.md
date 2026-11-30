@@ -554,6 +554,9 @@ All planned POCs are proven.
    ✅ **Declared demo controls** (`:::controls`, a YAML list bound to attributes / properties / methods
    or to `control()` in `:::run`) — the control half of a playground; the showcase's DemoPlaygrounds
    map onto `:::demo` + `:::controls` + `:::run`.
+   ✅ **Page state** (`:::controls{state=…}` + `:::when`) — content that depends on the reader's
+   situation, for docs that aren't about a component (processes, permission models). Plan:
+   [`docs/2026-11-30-page-state-plan.md`](./docs/2026-11-30-page-state-plan.md) (adapters, framework tabs next).
 3. ✅ **Content bundle + manifest format** (folder-per-version) — [`docs/content-bundle.md`](./docs/content-bundle.md).
 4. ✅ **`keendocs` CLI** (Node, [`cli/`](./cli)) — `validate` / `pack` / `publish`; `init`/`dev`/`themes install` later.
 5. ✅ **Ingestion + storage** — `POST /api/doc-sets/upload` → `KeenDocs.Publish.Bundle` + `Ingest`

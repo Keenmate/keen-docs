@@ -17,10 +17,9 @@ defmodule KeenDocs.Extensions.Demo do
   `KeenMarkdown.Extensions.Code`; only the live-mounting directives are docs-specific and
   stay here.
 
-    * `:::controls` — a declared control bar for the preceding demo (see
-      `KeenDocs.Extensions.DemoControls`), drawn *inside* the demo above its live area. It
-      may sit before or after the demo's `:::run`; the pairing happens on the whole tree in
-      `document/3`, before anything renders, so the bar needs no client-side moving.
+  A demo's `:::controls` bar is owned by `KeenDocs.Extensions.Controls`, which pairs bars with
+  demos on the whole tree before rendering; a demo asks it for its bar (`Controls.demo_bar/2`)
+  and draws it above the live area, so the bar needs no client-side moving.
 
   Demo ids come from a per-document counter, so the same document always renders to the
   same bytes — see `KeenMarkdown.Context`.
@@ -28,31 +27,21 @@ defmodule KeenDocs.Extensions.Demo do
 
   use KeenMarkdown.Extension
 
-  alias KeenDocs.Extensions.DemoControls
+  alias KeenDocs.Extensions.Controls
   alias KeenMarkdown.{Context, Renderer}
 
   @impl true
-  def directives, do: ~w(demo run controls)
+  def directives, do: ~w(demo run)
 
   @impl true
-  def raw_directives, do: ~w(demo run controls)
-
-  # Pair every demo with the `:::controls` among the run/controls blocks right after it, in
-  # render order (depth-first, document order — the order `next_demo_id` hands out ids).
-  # `demos` holds one controls body (or nil) per demo; `paired` one boolean per `:::controls`.
-  @impl true
-  def document(_meta, tree, ctx) do
-    {demos, paired} = pair(tree)
-    Context.put_private(ctx, __MODULE__, %{demos: demos, paired: paired})
-  end
+  def raw_directives, do: ~w(demo run)
 
   @impl true
   def render({:directive, "demo", attrs, children}, ctx) do
     code = raw_text(children)
     lang = attrs["lang"] || "html"
     {id, ctx} = Context.next_demo_id(ctx)
-    {controls, ctx} = pop(ctx, :demos)
-    {bar, ctx} = bar(controls, id, ctx)
+    {bar, ctx} = Controls.demo_bar(ctx, id)
 
     {[
        ~s(<div class="kd-demo" id="#{id}">),
@@ -64,14 +53,6 @@ defmodule KeenDocs.Extensions.Demo do
        Renderer.highlight(code, lang, ctx),
        "</details></div>"
      ], ctx}
-  end
-
-  def render({:directive, "controls", _attrs, _children}, ctx) do
-    # The paired demo already drew the bar; a stray one says why it shows nothing.
-    case pop(ctx, :paired) do
-      {true, ctx} -> {"", ctx}
-      {_, ctx} -> {DemoControls.error("must directly follow a :::demo (or its :::run)"), ctx}
-    end
   end
 
   def render({:directive, "run", _attrs, children}, ctx) do
@@ -87,60 +68,6 @@ defmodule KeenDocs.Extensions.Demo do
         {"", Context.put_footer(ctx, script(id, code))}
     end
   end
-
-  defp bar(nil, _id, ctx), do: {"", ctx}
-
-  defp bar(body, id, ctx) do
-    case DemoControls.parse(body) do
-      {:ok, controls} ->
-        {DemoControls.render(controls, id), Context.put_asset(ctx, "kd-demo-controls", :footer, DemoControls.runtime())}
-
-      {:error, message} ->
-        {DemoControls.error(message), ctx}
-    end
-  end
-
-  defp pop(ctx, key) do
-    state = Context.get_private(ctx, __MODULE__, %{demos: [], paired: []})
-
-    case Map.fetch!(state, key) do
-      [head | rest] -> {head, Context.put_private(ctx, __MODULE__, Map.put(state, key, rest))}
-      [] -> {nil, ctx}
-    end
-  end
-
-  defp pair(nodes) do
-    nodes = Enum.reject(nodes, &blank?/1)
-
-    Enum.with_index(nodes)
-    |> Enum.reduce({[], []}, fn
-      {{:directive, "demo", _, _}, i}, {demos, paired} ->
-        companions = nodes |> Enum.drop(i + 1) |> Enum.take_while(&companion?/1)
-        body = Enum.find_value(companions, fn {:directive, "controls", _, ch} -> raw_text(ch); _ -> nil end)
-        {demos ++ [body], paired}
-
-      {{:directive, "controls", _, _}, i}, {demos, paired} ->
-        # Paired when every block between it and the nearest demo above is a run / controls.
-        before = nodes |> Enum.take(i) |> Enum.reverse() |> Enum.drop_while(&companion?/1)
-        ok = match?([{:directive, "demo", _, _} | _], before)
-        # Only the first controls after a demo is used; a second one is stray.
-        first = not Enum.any?(Enum.take(nodes, i) |> Enum.reverse() |> Enum.take_while(&companion?/1), &match?({:directive, "controls", _, _}, &1))
-        {demos, paired ++ [ok and first]}
-
-      {{:directive, _, _, children}, _i}, {demos, paired} when is_list(children) ->
-        {d, p} = pair(children)
-        {demos ++ d, paired ++ p}
-
-      _, acc ->
-        acc
-    end)
-  end
-
-  defp companion?({:directive, name, _, _}) when name in ["run", "controls"], do: true
-  defp companion?(_), do: false
-
-  defp blank?({:markdown, text}), do: String.trim(text) == ""
-  defp blank?(_), do: false
 
   # The raw body arrives as a single `{:raw, text}` child; trim only surrounding blank
   # lines so indentation inside the markup/script is preserved.
@@ -161,7 +88,7 @@ defmodule KeenDocs.Extensions.Demo do
       const root = document.getElementById("#{id}");
       if (!root) return;
       const el = root.querySelector(".kd-demo-live > *") || root;
-      const control = (name, fn) => { const bar = root.querySelector(".kd-demo-controls"); if (bar && bar.kdControl) bar.kdControl(name, fn); };
+      const control = (name, fn) => { const bar = root.querySelector(":scope > .kd-controls"); if (bar && bar.kdControl) bar.kdControl(name, fn); };
       const out = (v) => {
         let o = root.querySelector(".kd-out");
         if (!o) {

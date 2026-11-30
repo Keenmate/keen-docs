@@ -64,6 +64,13 @@ the old fence role flags (`demo` / `run` / `example`) were retired.
 | `:::run` | raw JS | behaviour for the **preceding** demo; `el` = the demo's first element, `out(v)` = print to its pane, `control(name, fn)` = read its controls |
 | `:::controls` | raw YAML list | a themed control bar drawn inside the preceding demo |
 
+### Page state — keen-docs ([page-state.md](./page-state.md))
+
+| Directive | Body | Does |
+|---|---|---|
+| `:::controls{state=name}` | raw YAML list | a named state for the whole page — the reader picks the situation |
+| `:::when{name.control=value …}` | markdown | shown only while every condition holds; every branch is rendered, captioned |
+
 ### Islands — keen-docs (rare)
 
 `:::app{name="org-browser" component="tree"}` with child `:::props` (a JSON fence) and
@@ -85,6 +92,6 @@ markup + a web component ([demos.md](./demos.md)).
   counter). Ingest dedups by content hash, so never emit timestamps or random ids.
 - **Server-side highlighting only** — no client-side re-highlighting.
 - A mistake renders **visibly** (a red `kd-demo-orphan` box saying why) instead of vanishing: a
-  stray `:::run`, a stray or malformed `:::controls`.
+  stray `:::run`, a stray or malformed `:::controls`, a `:::when` naming an unknown state, control or value.
 - New block types are **extensions**, not renderer edits: generic ones go to keen-markdown,
   docs-specific ones to `lib/keen_docs/extensions/`. Register in `config :keen_markdown, :extensions`.

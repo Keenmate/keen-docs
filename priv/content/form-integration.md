@@ -124,6 +124,31 @@ flowchart LR
   R --> FOOT[footer]
 ```
 
+## Content that depends on the situation
+
+A page-state bar holds named values for the whole page; `:::when` blocks show only while their
+condition holds. Every branch is in the HTML, captioned — without JavaScript all of them show.
+
+:::controls{state=form}
+- type: radio
+  label: Submit as
+  options: [{ label: JSON, value: json }, { label: Form data, value: form }]
+- type: checkbox
+  label: Multiple
+:::
+
+:::when{form.submit-as=json}
+The value is posted as a JSON array: `["cz", "sk"]`.
+:::
+
+:::when{form.submit-as=form form.multiple=true}
+One form field per value: `country=cz&country=sk`.
+:::
+
+:::when{form.submit-as=form form.multiple=false}
+A single form field: `country=cz`.
+:::
+
 ## When a demo needs a real app
 
 Most demos are markup plus a CDN web component. When one genuinely needs a compiled

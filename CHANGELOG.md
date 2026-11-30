@@ -6,6 +6,27 @@ everything lives under Unreleased until the first tagged version.
 
 ## [Unreleased]
 
+### Added — page state: `:::controls{state=…}` and `:::when` (2026-11-30)
+
+Content that depends on the reader's situation — a process whose steps and deadlines depend on the
+channel, a permissions model's "when a plain user does X". A named state bar holds values for the
+whole page; `:::when{state.control=value}` blocks show only while their conditions hold.
+
+- Every branch is rendered on the server with a caption ("When Channel = Phone · VIP customer");
+  the runtime only hides the ones that don't apply (server-marked for the initial values, hidden via
+  `@media (scripting: enabled)` — no flash). Without JavaScript every branch shows.
+- The situation travels in the URL (`?complaint.channel=phone`, `replaceState`), so a link opens it.
+- Table-of-contents entries inside hidden branches drop out.
+- **The pin**: while the bar is scrolled away and a branch reading it is on screen, a summary sticks
+  under the navbar; it opens the controls as a pureCss menu layer. Both copies are one state.
+- Mistakes render visibly: unknown state / control / value, a duplicate state, a button or binding
+  in a state bar.
+- `:::controls` moved out of the demo extension into `KeenDocs.Extensions.Controls`
+  (`ControlsBar` draws a bar); the runtime is `priv/web/keendocs/controls.js`; bar classes are
+  `kd-controls` / `kd-control*` (were `kd-demo-controls` / `kd-demo-control*`).
+- keen-markdown: directive attribute keys may contain dots.
+- Example doc set: `examples/complaint-handling`. Doc: `docs/page-state.md`.
+
 ### Added — `:::controls`: declared demo controls (2026-11-29)
 
 A demo's knobs used to be hand-written `<button>`s and `<select>`s inside its markup — unthemed, a

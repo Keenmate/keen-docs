@@ -81,8 +81,8 @@ the same way.
 1. **Content:** `get_document(set, variant, slug)` → `doc.content` (markdown with front matter).
 2. **Render:** `View.render_markdown/1` = `KeenMarkdown.render/1`. The extension set and profile
    come from `config :keen_markdown` in [`config/config.exs`](../config/config.exs): the generic
-   `Layout`/`Blocks`/`Code`/`Mermaid`/`OpenGraph`, plus keen-docs' `Demo` (which also owns
-   `:::controls`), `CdnPackage` and `App`. The profile is `KeenDocs.Markup`. Rendering is
+   `Layout`/`Blocks`/`Code`/`Mermaid`/`OpenGraph`, plus keen-docs' `Demo`, `Controls`
+   (`:::controls` and `:::when`), `CdnPackage` and `App`. The profile is `KeenDocs.Markup`. Rendering is
    deterministic, which is what makes content-sha dedup safe.
 3. **Output regions:** `head` (CDN `<script type="module">`/`<link>` tags from front matter),
    `body`, and `footer` (keyed assets first, e.g. the `:::controls` runtime, then each `:::run`
@@ -242,7 +242,7 @@ and re-vendor. Write CSS in pure-css 2.0 token names. The full list is in
 | `navbar-search.js` | Reveals the sidebar search when fit relocates the header one |
 | `settings-panel.js` | The reader settings (storage, cookies, live class flips) |
 | `profile-panel.js` | The profile slide-in as an overlay layer |
-| `demo-controls.js` | The `:::controls` runtime. Loaded **once per page that has a bar**, as a module asset in the footer. Wires every bar; `:::run` reaches it through `control(name, fn)`. No globals. |
+| `controls.js` | The `:::controls` / `:::when` runtime. Loaded **once per page that has a bar**, as a module asset in the footer. Wires every bar: demo bars (`:::run` reaches them through `control(name, fn)`) and page states (toggles `:::when`, the TOC, the URL, the pin). No globals. |
 
 ## 7. The POC page
 
@@ -250,7 +250,7 @@ and re-vendor. Write CSS in pure-css 2.0 token names. The full list is in
 [`priv/content/form-integration.md`](../priv/content/form-integration.md) (the
 exercise-everything sample) to **`build/poc.html`**, a standalone file opened from disk with no
 server and no DB. It inlines pure-css `base.css` and `keendocs.css`, and **inlines the `:::controls`
-runtime** in place of its `/keendocs/demo-controls.js` tag (a site-relative URL can't load from
+runtime** in place of its `/keendocs/controls.js` tag (a site-relative URL can't load from
 `file://`). CDN tags and `:::run` scripts come from the `Output` regions exactly as on the site.
 
 ## 8. Dev workflow

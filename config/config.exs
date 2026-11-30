@@ -17,6 +17,7 @@ config :keen_markdown,
     KeenMarkdown.Extensions.Mermaid,
     KeenMarkdown.Extensions.OpenGraph,
     KeenDocs.Extensions.Demo,
+    KeenDocs.Extensions.Controls,
     KeenDocs.Extensions.CdnPackage,
     KeenDocs.Extensions.App
   ],

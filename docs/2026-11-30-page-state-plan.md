@@ -1,7 +1,8 @@
 # Plan — page state: `:::controls`, `:::when`, demo adapters
 
-Status: **under discussion** (2026-11-30). Nothing implemented yet. Current behaviour is in
-[demos.md](./demos.md); this plan changes it.
+Status (2026-11-30): **step 1 done** — page state, `:::when` and the pin are built and documented in
+[page-state.md](./page-state.md). Steps 2+ (adapters, framework tabs) are still in discussion; the
+demo bar's current behaviour is in [demos.md](./demos.md).
 
 ## Problem
 
@@ -41,6 +42,14 @@ Controls produce **page state**. Targets react to it:
    `property:` (no alias — nothing uses it). `attribute:` stays for web-component demos only (pages
    that document the attribute itself); elsewhere it is a render-time error box. `call: clear`
    invokes a method. `control(name, fn)` in `:::run` stays as the escape hatch.
+5. **The pin**: while the bar is scrolled away and a `:::when` reading the state is on screen, a
+   compact summary sticks under the navbar and opens the controls as a popover. *Built; waiting for
+   the owner's look before it's final.*
+6. **State in the URL** (`?complaint.channel=phone`), non-default values only, `replaceState`.
+7. **No JS / print**: without JavaScript every branch shows, captioned. With JavaScript, print shows
+   the selected situation (the captions say which).
+8. **Table of contents** lists only headings in visible branches, updated on change.
+9. **Initial values**: the control's `value`; the URL overrides it. Nothing is read back from content.
 
 ## `:::when`
 
@@ -106,12 +115,11 @@ Inferred from what the controls attach to (`:::demo` → `element`, `:::app` →
 
 ## Steps
 
-1. **State + `:::when`**: `:::controls{state=…}` standalone; `:::when` directive (server renders all
-   branches, hidden ones marked); runtime toggles them; validation of state / control names.
-2. **Adapter layer** in `demo-controls.js`; `element` adapter; `property:` → `prop:`; `attribute:`
+1. ✅ **State + `:::when`** (2026-11-30): `:::controls{state=…}`, `:::when`, captions, URL, TOC, the
+   pin, the `examples/complaint-handling` doc set, a sample in `form-integration.md`.
+2. **Adapter layer** in `controls.js`; `element` adapter; `property:` → `prop:`; `attribute:`
    restricted to element demos.
-3. **Convert** the web-commandpalette demos and `form-integration.md`; add a `:::when` sample;
-   tests; demos.md / authoring.md.
+3. **Convert** the web-commandpalette demos and `form-integration.md` to `prop:`; tests; demos.md.
 4. **Island adapter** (`:::app` exposes its mount handle) — needs open question 1.
 5. **Framework tabs / `:::playground`** — one bar over several framework variants of one demo
    (the web-multiselect-showcase port).
@@ -122,12 +130,6 @@ Inferred from what the controls attach to (`:::demo` → `element`, `:::app` →
 1. **Where a React / Svelte demo's code comes from** — the component package ships prebuilt mount
    modules (leaning) vs. the content bundle ships them as assets. Depends on whether the components
    ship framework wrappers at all.
-2. **Where the bar sits** on a long page: sticky at the top of the content while a `:::when` reading
-   its state is on screen? Or repeated / summarized next to each section?
-3. **Shareable state in the URL** (`?complaint.channel=phone`) so a link opens the right situation?
-4. **No-JS / print**: show every branch with a "when channel = phone" caption, or only the defaults?
-5. **Table of contents**: headings inside hidden branches — listed, hidden, or shown with the condition?
-6. **Initial values**: the control's `value` (as today) is the only source of truth?
-7. **Events back into the bar** for component demos (a control reflecting a change the component
+2. **Events back into the bar** for component demos (a control reflecting a change the component
    made itself), or one-way?
-8. **Tabs syntax** for framework variants — ties into `:::code{tabs}` (DESIGN §7).
+3. **Tabs syntax** for framework variants — ties into `:::code{tabs}` (DESIGN §7).

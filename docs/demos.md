@@ -2,10 +2,12 @@
 
 How a docs page runs the real component. Code:
 [`lib/keen_docs/extensions/demo.ex`](../lib/keen_docs/extensions/demo.ex) (demo / run / pairing),
-[`demo_controls.ex`](../lib/keen_docs/extensions/demo_controls.ex) (the control bar),
+[`controls.ex`](../lib/keen_docs/extensions/controls.ex) (pairing a bar with its demo) +
+[`controls_bar.ex`](../lib/keen_docs/extensions/controls_bar.ex) (the control bar),
 [`cdn_package.ex`](../lib/keen_docs/extensions/cdn_package.ex) (loading the component),
-[`priv/web/keendocs/demo-controls.js`](../priv/web/keendocs/demo-controls.js) (the bar's runtime).
-Tests: `test/keen_docs/extensions/{demo,demo_controls,cdn_package}_test.exs`.
+[`priv/web/keendocs/controls.js`](../priv/web/keendocs/controls.js) (the bar's runtime).
+Tests: `test/keen_docs/extensions/{demo,controls,cdn_package}_test.exs`.
+A bar with a `state` is a **page state** read by `:::when`, not a demo's bar — see [page-state.md](./page-state.md).
 Worked example: [`../web-commandpalette-docs`](../../web-commandpalette-docs) (four demos).
 
 ## The model
@@ -53,7 +55,7 @@ one-line change. `//host/…` (protocol-relative) is *not* treated as same-origi
 
 ```html
 <div class="kd-demo" id="kd-demo-1">
-  <div class="kd-demo-controls" data-kd-controls="[…bindings JSON…]">…controls…</div>   ← only with :::controls
+  <div class="kd-controls" data-kd-controls="[…bindings JSON…]">…controls…</div>   ← only with :::controls
   <div class="kd-demo-live"> …the demo markup… <pre class="kd-out">…</pre> </div>
   <details class="kd-demo-source"><summary>source</summary> …highlighted markup… </details>
 </div>
@@ -124,7 +126,7 @@ control('lang', (lang) => { el.labels = lang === 'cs' ? CS : {}; });
 ### How the bar gets *above* the demo
 
 `:::controls` is written after the `:::demo`, but the bar renders inside it. No client-side DOM
-moving: the demo extension's `document/3` hook sees the **whole tree before rendering** and pairs
+moving: the controls extension's `document/3` hook sees the **whole tree before rendering** and pairs
 each demo with the controls among the run/controls blocks right after it, walking depth-first in
 document order — the same order `next_demo_id` hands out ids. It stores two queues in the render
 context's private store (`demos`: one controls body or nil per demo; `paired`: one boolean per
@@ -139,13 +141,13 @@ select/radio without `options`, a body that isn't a YAML list. Labels and option
 
 ### The runtime
 
-[`priv/web/keendocs/demo-controls.js`](../priv/web/keendocs/demo-controls.js) — one module per
+[`priv/web/keendocs/controls.js`](../priv/web/keendocs/controls.js) — one module per
 page, added as a keyed footer asset only when a page has a bar. It wires every
-`.kd-demo-controls[data-kd-controls]`; state lives on the bar element (`bar.kdControl`), no
+`.kd-controls[data-kd-controls]` without a `data-kd-state`; state lives on the bar element (`bar.kdControl`), no
 `window.*` namespace (see the frontend-runtime rule). The standalone POC page inlines it
 (`KeenDocs.Poc`), since a `file://` page can't load `/keendocs/…`.
 
-Styling: `.kd-demo-controls` / `.kd-demo-control*` in [`priv/web/keendocs.css`](../priv/web/keendocs.css),
+Styling: `.kd-controls` / `.kd-control*` in [`priv/web/keendocs.css`](../priv/web/keendocs.css),
 theme tokens only, so the bar follows the doc set's palette and dark mode.
 
 ## Writing good demos

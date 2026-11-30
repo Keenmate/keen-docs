@@ -71,11 +71,13 @@ not here. Its modules (`KeenMarkdown.*`):
 - `demo` — the live **directives** `:::demo` (mount + show source) and `:::run` (behavior JS bound to the
   preceding demo; scripts go to the footer). Both raw-body. (Liveness is an explicit directive, never a
   fence flag.)
+- `controls` — `:::controls` bars (a demo's knobs, or a named page state) and `:::when` (content shown
+  by the page state). See `docs/demos.md`, `docs/page-state.md`.
 - `cdn_package` — load the documented `web-*` component from jsdelivr, pinned to the doc version.
 - `app` — keen-phoenix-svelte islands (`:::app` + `:::props` + `:::placeholder`).
 - `poc.ex` — assembles the regions into a standalone HTML page (inlines `keendocs.css`; the engine ships no CSS — it emits `kd-*` classes + inline-styled code, and the consumer owns styling).
 
-The full vocabulary is assembled in `config :keen_markdown, :extensions` = generic set ++ keen-docs' three.
+The full vocabulary is assembled in `config :keen_markdown, :extensions` = generic set ++ keen-docs' four.
 
 **Adding a block type means writing an extension, not editing the renderer.** A *generic* block (any site
 would want it) belongs in `../keen-markdown`; a *docs-specific* one (live components, CDN, islands) belongs

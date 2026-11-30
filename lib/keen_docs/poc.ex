@@ -79,8 +79,8 @@ defmodule KeenDocs.POC do
   defp standalone_footer(output) do
     String.replace(
       Output.footer_html(output),
-      ~s(<script type="module" src="/keendocs/demo-controls.js"></script>),
-      ~s(<script type="module">#{File.read!("priv/web/keendocs/demo-controls.js")}</script>)
+      ~s(<script type="module" src="/keendocs/controls.js"></script>),
+      ~s(<script type="module">#{File.read!("priv/web/keendocs/controls.js")}</script>)
     )
   end
 end

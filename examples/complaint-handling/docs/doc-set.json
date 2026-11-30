@@ -1,0 +1,15 @@
+{
+  "code": "complaint-handling",
+  "title": "Complaint Handling",
+  "kind": "guide",
+  "description": "A process document: page state (:::controls{state=…}) and :::when — the reader picks the situation, the page shows what applies.",
+  "home": "index",
+  "defaultVariant": "main",
+  "variants": ["main"],
+  "settings": {
+    "author": "KeenMate",
+    "theme": { "accent": "#b45309" },
+    "layout": { "container": "fluid", "content": "readable" },
+    "footer": { "copyright": "© KeenMate. An example doc set.", "links": [] }
+  }
+}

@@ -26,6 +26,7 @@ by block, is in [`../FEATURES.md`](../FEATURES.md); working conventions in [`../
 |---|---|---|
 | Writing pages | [authoring.md](./authoring.md) | writing or reviewing docs content; adding a directive |
 | Live demos | [demos.md](./demos.md) | `:::demo` / `:::run` / `:::controls`, loading the component (`cdn_package`) |
+| Page state | [page-state.md](./page-state.md) | `:::controls{state=…}` + `:::when`: content that depends on the reader's situation; the pin, URL state, print |
 | Content repos | [content-repos.md](./content-repos.md) | creating a `<component>-docs` repo; the author's publish workflow |
 | Publishing (format + server) | [content-bundle.md](./content-bundle.md) | the zip/manifest contract, the CLI, ingest, the safety checks |
 | Database | [database.md](./database.md) | the content model, stored functions, `db-gen`, `Repo.transaction` |
@@ -40,7 +41,7 @@ Also in `.claude/rules/` (loaded automatically when editing the matching files):
 
 Historical / working notes (not references): [themes.md](./themes.md) (superseded by theming.md),
 [2026-09-24-navbar-fit-and-search.md](./2026-09-24-navbar-fit-and-search.md),
-[theme-stress-test-dhl.md](./theme-stress-test-dhl.md), [2026-11-30-page-state-plan.md](./2026-11-30-page-state-plan.md) (in discussion), and the upstream feedback files
+[theme-stress-test-dhl.md](./theme-stress-test-dhl.md), [2026-11-30-page-state-plan.md](./2026-11-30-page-state-plan.md) (step 1 done, rest in discussion), and the upstream feedback files
 [pure-css-feedback.md](./pure-css-feedback.md) / [pure-admin-feedback.md](./pure-admin-feedback.md).
 
 ## The repos
@@ -58,6 +59,6 @@ Historical / working notes (not references): [themes.md](./themes.md) (supersede
 
 POC on Plug/Bandit (Phoenix later). Content is published by content repos through the `keendocs`
 CLI into Postgres and rendered on request. Live demos run the real component with declared
-controls. Open next: relative `assets/…` links, tabbed code (`:::code{tabs}`), the API reference
+controls, and pages can depend on the reader's situation (`:::when`). Open next: relative `assets/…` links, tabbed code (`:::code{tabs}`), the API reference
 from `custom-elements.json`, porting web-multiselect-showcase, `keendocs themes install` + an npm
 release of the CLI, the doc-set `settings.theme.logo` (accepted but not rendered).
