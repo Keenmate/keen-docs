@@ -122,6 +122,9 @@ details.kd-controls__group:not([open]) > summary.kd-controls__legend { margin-bo
 .kd-controls__fields .kd-control__input { width: 100%; min-width: 0; }
 .kd-controls__fields input[type=number].kd-control__input { max-width: 12rem; }
 .kd-controls__fields .kd-control__segments { justify-self: start; max-width: 100%; }
+/* The actions row (`- actions`): the panel's last row, full-bleed under a rule, its controls at the
+   end — pure-admin's card footer actions — so the buttons keep their place however the knobs wrap. */
+.kd-controls__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 0.8rem 1.2rem; flex-basis: 100%; grid-column: 1 / -1; margin: 0.16rem -1.6rem 0; padding: 0.8rem 1.6rem 0; border-top: 1px solid var(--base-border-color, #cbd5e1); }
 .kd-out--first { margin-top: 0; }
 /* :::when — every branch is in the HTML, captioned. With scripting on, the runtime hides the ones that
    don't apply (kd-when--off, server-set for the initial values so nothing flashes); without it — or

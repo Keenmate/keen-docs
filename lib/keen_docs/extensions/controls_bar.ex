@@ -35,6 +35,10 @@ defmodule KeenDocs.Extensions.ControlsBar do
   side as columns (`:::controls{cols=N}` caps how many), each control a label/input row inside its
   group; `wide: true` gives a control the group's full width. Without headings the bar is one row.
 
+  **Actions** — `- actions` (a bare item) starts the actions row: the panel's last section, drawn
+  as a fixed row at its bottom with its controls at the end, so Refresh / Run buttons don't move
+  when the knobs above wrap.
+
   A **page-state** bar (`:::controls{state=…}`) has no element to drive: no bindings and no
   buttons — its values are read by `:::when` blocks.
 
@@ -59,9 +63,12 @@ defmodule KeenDocs.Extensions.ControlsBar do
         |> Enum.reduce_while({:ok, [], nil}, fn {item, i}, {:ok, acc, group} ->
           case heading(item, length(acc)) do
             {:ok, next} ->
-              if empty?(acc, group),
-                do: {:halt, {:error, "group `#{group["title"]}` has no controls"}},
-                else: {:cont, {:ok, acc, next}}
+              cond do
+                group && group["actions"] && next["actions"] -> {:halt, {:error, "one `- actions` row per panel"}}
+                group && group["actions"] -> {:halt, {:error, "the actions row comes last — move #{what(next)} above `- actions`"}}
+                empty?(acc, group) -> {:halt, {:error, "#{what(group)} has no controls"}}
+                true -> {:cont, {:ok, acc, next}}
+              end
 
             {:error, msg} ->
               {:halt, {:error, "item #{i + 1}: #{msg}"}}
@@ -76,7 +83,7 @@ defmodule KeenDocs.Extensions.ControlsBar do
         |> case do
           {:ok, acc, group} ->
             cond do
-              empty?(acc, group) -> {:error, "group `#{group["title"]}` has no controls"}
+              empty?(acc, group) -> {:error, "#{what(group)} has no controls"}
               acc == [] -> {:error, "the body must be a YAML list of controls"}
               true -> unique_names(Enum.reverse(acc))
             end
@@ -109,7 +116,14 @@ defmodule KeenDocs.Extensions.ControlsBar do
     end
   end
 
+  # `- actions` starts the actions row: the panel's last section, a fixed row at its bottom.
+  defp heading(item, at) when item == "actions" or item == %{"actions" => nil},
+    do: {:ok, %{"actions" => true, "at" => at}}
+
   defp heading(_item, _at), do: :control
+
+  defp what(%{"actions" => true}), do: "the actions row"
+  defp what(%{"title" => title}), do: "group `#{title}`"
 
   defp empty?(_acc, nil), do: false
   defp empty?(acc, group), do: not match?([%{"group" => ^group} | _], acc)
@@ -240,18 +254,23 @@ defmodule KeenDocs.Extensions.ControlsBar do
         |> Map.reject(fn {_, v} -> v == nil end)
       end)
 
-    grouped? = Enum.any?(controls, & &1["group"])
+    html = controls |> Enum.with_index() |> Enum.map(fn {c, i} -> {c, control_html(c, "#{uid}-c#{i}", i)} end)
+    {actions, html} = Enum.split_with(html, fn {c, _} -> c["group"]["actions"] end)
+    grouped? = Enum.any?(html, fn {c, _} -> c["group"] end)
     class = Enum.join(["kd-controls" | List.wrap(opts[:class])] ++ if(grouped?, do: ["kd-controls--grouped"], else: []), " ")
     extra = Enum.map(opts[:attrs] || [], fn {k, v} -> ~s( #{k}="#{HTML.esc(v)}") end)
     style = if opts[:cols], do: ~s( style="--kd-cols: #{opts[:cols]}"), else: ""
-    html = controls |> Enum.with_index() |> Enum.map(fn {c, i} -> {c, control_html(c, "#{uid}-c#{i}", i)} end)
 
     body =
       if grouped?,
         do: html |> Enum.chunk_by(fn {c, _} -> c["group"] end) |> Enum.map(&group_html/1),
         else: Enum.map(html, &elem(&1, 1))
 
-    [~s(<div class="#{class}"#{extra}#{style} data-kd-controls="#{HTML.esc(Jason.encode!(spec))}">), body, "</div>"]
+    # The actions row: the panel's last row, its controls at the end — a Refresh button stays put
+    # however the knobs above it wrap (pure-admin's card footer actions).
+    row = if actions == [], do: [], else: [~s(<div class="kd-controls__actions">), Enum.map(actions, &elem(&1, 1)), "</div>"]
+
+    [~s(<div class="#{class}"#{extra}#{style} data-kd-controls="#{HTML.esc(Jason.encode!(spec))}">), body, row, "</div>"]
   end
 
   # A group: a fieldset with its title as the legend, or — `collapsed: true` — a closed <details>.

@@ -349,5 +349,25 @@ x
       assert bad.("", "- group: \"\"\n" <> ok) =~ "`group` needs a title"
       assert bad.("{cols=9}", ok) =~ "`cols=9` — a number from 1 to 6"
     end
+
+    test "the actions row: last, after the body, in flat and grouped bars" do
+      demo = ":::demo\n<x-el></x-el>\n:::\n"
+      flat = body(demo <> ":::controls\n- type: text\n  label: Q\n- actions\n- type: button\n  label: Refresh\n:::\n")
+      assert flat =~ ~r/<label class="kd-control" for="[^"]*">.*<\/label><div class="kd-controls__actions"><button[^>]*>Refresh<\/button><\/div><\/div>/s
+      refute flat =~ "kd-controls--grouped"
+
+      grouped = body(demo <> ":::controls\n- group: A\n- type: text\n  label: Q\n- actions:\n- type: button\n  label: Run\n:::\n")
+      assert grouped =~ ~r/<\/fieldset><div class="kd-controls__actions"><button[^>]*data-kd-control="1"[^>]*>Run/
+      assert Enum.map(spec(grouped), & &1["name"]) == ["q", "run"]
+    end
+
+    test "actions mistakes" do
+      bad = fn yaml -> body(":::demo\n<x-el></x-el>\n:::\n:::controls\n#{yaml}\n:::\n") end
+      ok = "- type: button\n  label: x"
+
+      assert bad.(ok <> "\n- actions") =~ "the actions row has no controls"
+      assert bad.("- actions\n" <> ok <> "\n- group: A\n- type: checkbox\n  label: y") =~ "move group `A` above `- actions`"
+      assert bad.("- actions\n" <> ok <> "\n- actions\n- type: checkbox\n  label: y") =~ "one `- actions` row per panel"
+    end
   end
 end

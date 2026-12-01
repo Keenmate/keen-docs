@@ -133,6 +133,15 @@ nested `controls:` lists are not.
   `cols` outside 1–6.
 - No headings → the one-row bar, unchanged.
 
+### The actions row
+
+`- actions` — a bare item (or `- actions:`) — starts the **actions row**: the panel's last section,
+drawn as `.kd-controls__actions`, a full-bleed row under a rule at the bottom of the panel with its
+controls at the end (pure-admin's card footer actions). Buttons there — Refresh, Run, Clear — keep
+their place however the fields above wrap or whichever groups are open. Works in flat and grouped
+panels; any control type may sit there (an Auto-refresh checkbox next to Refresh). Errors: an empty
+actions row, a `group:` after it, a second `- actions`.
+
 Behaviour:
 
 - **Initial values are applied** at load: a bound control sets its attribute/property to the

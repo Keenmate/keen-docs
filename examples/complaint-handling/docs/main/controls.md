@@ -384,6 +384,7 @@ Here — and only here — controls can be **buttons** and can be **bound** to t
   label: Text size
   name: size
   value: 16
+- actions
 - type: button
   label: Toggle (calls a method)
   call: firstElementChild.click
@@ -406,6 +407,9 @@ control('ping', () => out('clicked at ' + new Date().toLocaleTimeString()));
 - **Toggle** — `call: firstElementChild.click`: clicks the `<summary>`, a dotted method path.
 - **Log a click** — a button with no binding: `control('ping', fn)` runs on each click; `out()`
   prints into the demo.
+- The two buttons sit under `- actions`: the **actions row**, the panel's last row, its controls
+  at the end. Buttons there keep their place however the fields above wrap (narrow the window to
+  see the fields reflow and the buttons stay put).
 
 ## A big panel: groups
 
@@ -426,6 +430,9 @@ A grid-sized demo has twenty knobs, and one wrapping row of twenty is a wall. A 
 - type: text
   label: Filter
   wide: true               ← the group's full width, label above the input
+- actions                  ← the actions row: last, at the bottom right
+- type: button
+  label: Refresh
 :::
 ````
 
@@ -434,6 +441,8 @@ A grid-sized demo has twenty knobs, and one wrapping row of twenty is a wall. A 
 - Without any `group:` heading the panel stays one row, as everywhere above.
 - Groups are layout only: a control's `name` doesn't change, and neither does how `:::run` or
   `:::when` reach it.
+- `- actions` — a bare item, last in the panel — starts the **actions row**: Refresh, Run, Clear,
+  always at the bottom right of the panel, under every group, whichever groups are open.
 
 :::demo
 <table class="grid-demo">
@@ -484,13 +493,6 @@ A grid-sized demo has twenty knobs, and one wrapping row of twenty is a wall. A 
   label: Preselect #
   name: pre
   value: 1042
-- type: button
-  label: Clear selection
-  name: clear
-- type: button
-  label: Log selection
-  name: log
-  variant: primary
 - group: Columns
 - type: checkbox
   label: Channel
@@ -523,6 +525,20 @@ A grid-sized demo has twenty knobs, and one wrapping row of twenty is a wall. A 
   label: Text size
   name: size
   value: 14
+- actions
+- type: checkbox
+  label: Auto-refresh
+  name: auto
+- type: button
+  label: Refresh
+  name: refresh
+- type: button
+  label: Clear selection
+  name: clear
+- type: button
+  label: Log selection
+  name: log
+  variant: primary
 :::
 
 :::run
@@ -556,6 +572,11 @@ control('dir', (v) => { opts.dir = v; draw(); });
 control('mode', (v) => { opts.mode = v; if (v === 'none') selected.clear(); draw(); });
 control('hover', (on) => table.classList.toggle('grid-demo--hover', on));
 control('pre', (n) => { selected.clear(); if (opts.mode !== 'none' && n) selected.add(String(n)); draw(); });
+// Refresh: the rows come back from the "server" in a new order; filter, sort and row limit still apply.
+const refresh = () => { rows.sort(() => Math.random() - 0.5); draw(); out('refreshed at ' + new Date().toLocaleTimeString()); };
+let timer = null;
+control('refresh', refresh);
+control('auto', (on) => { clearInterval(timer); timer = on ? setInterval(refresh, 3000) : null; });
 control('clear', () => { selected.clear(); draw(); });
 control('log', () => out(selected.size ? 'selected: ' + [...selected].join(', ') : 'nothing selected'));
 control('col-channel', col(3));
@@ -648,6 +669,10 @@ so whoever needs it knows where to look, and the panel's first look stays short.
 
 **`cols`** is rarely needed. Without it the groups fill the width at about 26rem each; set it when
 a panel has groups of very different heights and you want them in a fixed order, two by two.
+
+**`- actions`** is for what you *do* rather than *set*: Refresh, Run, Reset, Log. Put the buttons
+there and they're always in the same place — the bottom right of the panel — instead of wherever
+the row happened to wrap. A checkbox that belongs to an action (Auto-refresh) can sit with it.
 
 **`wide: true`** is for a text field that takes a sentence (a filter, a template), or for a
 segmented control with many options — anything that would be cramped next to its label.

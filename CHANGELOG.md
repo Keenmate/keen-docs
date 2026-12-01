@@ -6,6 +6,13 @@ everything lives under Unreleased until the first tagged version.
 
 ## [Unreleased]
 
+### Added — the actions row in a control panel (2026-12-01)
+
+`- actions` (a bare item, last in a `:::controls` list) puts the controls below it into a fixed row at
+the bottom of the panel, aligned to the end — modelled on pure-admin's card footer actions — so
+Refresh / Run / Clear buttons stay in one place instead of moving with the wrapping fields. Flat and
+grouped panels alike; the reference page's two demos use it.
+
 ### Added — groups in a control panel (2026-12-01)
 
 For big panels (a grid's twenty knobs): a heading item `- group: Title` (optionally `collapsed: true`)
