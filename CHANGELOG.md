@@ -6,6 +6,14 @@ everything lives under Unreleased until the first tagged version.
 
 ## [Unreleased]
 
+### Fixed — clicking a segmented control deep in a page scrolled the whole layout away (2026-12-01)
+
+The hidden radio inside a segment (`.kd-control__segment input`, `position: absolute`) had no
+positioned ancestor, so it was placed against the page instead of the content's scroll box: it stayed
+where it was first laid out — far down the document — while the content scrolled. Clicking a segment
+focuses it, and the browser scrolled the whole document to it, pushing the shell off screen. The
+segment is now its positioning context.
+
 ### Added — local states: a series of examples, each with its own bar (2026-12-01)
 
 A page state describes the reader's situation for the whole page; a **local** state is one

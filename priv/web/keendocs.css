@@ -90,9 +90,11 @@ body {
 .kd-control__input { height: 3rem; padding: 0 0.8rem; border: 1px solid var(--base-border-color, #cbd5e1); border-radius: var(--pc-border-radius, 6px); background: var(--base-main-bg, #fff); color: var(--base-text-color-1, #1a2233); font: inherit; font-size: 1.36rem; color-scheme: light dark; }
 .kd-control__input:focus-visible, .kd-control__segment input:focus-visible + span { outline: 2px solid var(--base-primary-color, #2563eb); outline-offset: 1px; }
 .kd-control__segments { display: inline-flex; border: 1px solid var(--base-border-color, #cbd5e1); border-radius: var(--pc-border-radius, 6px); overflow: hidden; }
-.kd-control__segment { margin: 0; cursor: pointer; }
+.kd-control__segment { position: relative; margin: 0; cursor: pointer; }
 .kd-control__segment + .kd-control__segment { border-inline-start: 1px solid var(--base-border-color, #cbd5e1); }
-.kd-control__segment input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+/* The radio sits inside its own segment: positioned against the page instead, it stays where it was
+   laid out while the content box scrolls, and focusing it (a click) scrolls the whole document. */
+.kd-control__segment input { position: absolute; top: 0; left: 0; margin: 0; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
 .kd-control__segment span { display: block; padding: 0.48rem 1.04rem; background: var(--base-main-bg, #fff); color: var(--base-text-color-1, #1a2233); font-size: 1.28rem; line-height: 1.6; }
 .kd-control__segment input:checked + span { background: var(--base-primary-color, #2563eb); color: var(--base-on-primary-text-color, #fff); }
 .kd-control--check { cursor: pointer; }
