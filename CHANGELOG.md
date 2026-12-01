@@ -27,6 +27,8 @@ whole page; `:::when{state.control=value}` blocks show only while their conditio
 - keen-markdown: directive attribute keys may contain dots.
 - keen-markdown: a mermaid diagram renders the first time it is shown — one in a branch that was
   hidden at load used to render broken and never redraw.
+- keen-markdown: mermaid diagrams follow light/dark mode (the default theme's dark edges were
+  invisible on a dark page) and redraw when the mode switches.
 - Example doc set: `examples/complaint-handling`. Doc: `docs/page-state.md`.
 
 ### Added — `:::controls`: declared demo controls (2026-11-29)
