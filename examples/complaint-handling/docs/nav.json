@@ -1,6 +1,19 @@
 [
-  { "section": "Process", "items": [
-    { "label": "Handling a complaint", "page": "index" },
-    { "label": "Who can do what", "page": "who-can-do-what" }
-  ]}
+  {
+    "section": "Process",
+    "items": [
+      {
+        "label": "Handling a complaint",
+        "page": "index"
+      },
+      {
+        "label": "Who can do what",
+        "page": "who-can-do-what"
+      },
+      {
+        "label": "Control panels — every input",
+        "page": "controls"
+      }
+    ]
+  }
 ]
