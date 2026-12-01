@@ -14,7 +14,8 @@ section — the only place buttons and bindings exist).
 | `type` | Draws | Value |
 |---|---|---|
 | `select` | a dropdown | the chosen option's value |
-| `radio` | a segmented group of buttons | the chosen option's value |
+| `segmented` | a row of joined buttons, one chosen | the chosen option's value |
+| `radio` | a plain radio group | the chosen option's value |
 | `checkbox` | a checkbox | `true` / `false` |
 | `text` | a text field | the text |
 | `number` | a number field | the number |
@@ -59,22 +60,22 @@ control's `value: phone`.)
 **In person** — fill in the paper form, then type it into the service desk the same day.
 :::
 
-## radio
+## segmented
 
 ````markdown
 :::controls{state=rad}
-- type: radio
+- type: segmented
   label: Size
   name: size
   options: [small, medium, large]
 :::
 ````
 
-A radio draws a **segmented group** — every option visible at once, for short lists. Options can be
-plain values: the value is also the label.
+A row of joined buttons, one of them chosen — every option visible at once, for short lists.
+Options can be plain values: the value is also the label.
 
 :::controls{state=rad}
-- type: radio
+- type: segmented
   label: Size
   name: size
   options: [small, medium, large]
@@ -90,6 +91,43 @@ plain values: the value is also the label.
 
 :::when{rad.size=large}
 **large** — the team lead owns it from the start.
+:::
+
+## radio
+
+````markdown
+:::controls{state=plain}
+- type: radio
+  label: Priority
+  name: priority
+  options: [{ label: Low, value: low }, { label: Normal, value: normal }, { label: Urgent, value: urgent }]
+  value: normal
+:::
+````
+
+The same choice as `segmented`, drawn as plain radio buttons with their labels — for readers who
+expect a classic form, or for longer option labels that would make a row of buttons too wide.
+Underneath, both are the same native radio group: arrow keys move the choice, screen readers announce
+"radio button, 2 of 3".
+
+:::controls{state=plain}
+- type: radio
+  label: Priority
+  name: priority
+  options: [{ label: Low, value: low }, { label: Normal, value: normal }, { label: Urgent, value: urgent }]
+  value: normal
+:::
+
+:::when{plain.priority=low}
+**Low** — answered in the order it came in.
+:::
+
+:::when{plain.priority=normal}
+**Normal** — the default deadlines. (Selected first: `value: normal`.)
+:::
+
+:::when{plain.priority=urgent}
+**Urgent** — first in the queue; the team lead sees it on the dashboard.
 :::
 
 ## checkbox
@@ -196,7 +234,7 @@ Like a number, a text value matches only exactly. Try `CMP`, `VIP` or `LEGAL`:
 
 ````markdown
 :::controls{state=combo}
-- type: radio
+- type: segmented
   label: Channel
   …
 - type: select
@@ -213,7 +251,7 @@ Like a number, a text value matches only exactly. Try `CMP`, `VIP` or `LEGAL`:
 Conditions in one `:::when` are ANDed. Write one block per case that matters, not per combination.
 
 :::controls{state=combo}
-- type: radio
+- type: segmented
   label: Channel
   name: channel
   options: [{ label: E-mail, value: email }, { label: Phone, value: phone }]
@@ -246,7 +284,7 @@ Any **major** complaint: the team lead is notified.
 
 ````markdown
 :::controls{state=opts}
-- type: radio
+- type: segmented
   label: Plain values
   name: plain
   options: [k, p, x]
@@ -254,12 +292,12 @@ Any **major** complaint: the team lead is notified.
   label: Label and value
   name: mapped
   options: [{ label: Yes, value: y }, { label: No, value: n }]
-- type: radio
+- type: segmented
   label: Numbers
   name: level
   options: [1, 2, 3]
   value: 2
-- type: radio
+- type: segmented
   label: With an empty value
   name: key
   options: [k, p, { label: "(off)", value: "" }]
@@ -270,7 +308,7 @@ Values keep their YAML types (`1` is a number, not `"1"`) — which matters to a
 to `:::when`, which compares text. An empty value is a real option.
 
 :::controls{state=opts}
-- type: radio
+- type: segmented
   label: Plain values
   name: plain
   options: [k, p, x]
@@ -278,12 +316,12 @@ to `:::when`, which compares text. An empty value is a real option.
   label: Label and value
   name: mapped
   options: [{ label: "Yes", value: y }, { label: "No", value: n }]
-- type: radio
+- type: segmented
   label: Numbers
   name: level
   options: [1, 2, 3]
   value: 2
-- type: radio
+- type: segmented
   label: With an empty value
   name: key
   options: [k, p, { label: "(off)", value: "" }]
@@ -330,7 +368,7 @@ Here — and only here — controls can be **buttons** and can be **bound** to t
   label: Open
   attribute: open
   value: true
-- type: radio
+- type: segmented
   label: Direction
   attribute: dir
   options: [ltr, rtl]

@@ -59,7 +59,7 @@ Controls produce **page state**. Targets react to it:
 
 ````markdown
 :::controls{state=complaint}
-- type: radio
+- type: segmented
   label: Channel
   name: channel
   options: [email, phone, in-person]

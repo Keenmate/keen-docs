@@ -18,7 +18,7 @@ demo's element; see [demos.md](./demos.md)) and a **page state** (this page).
 
 ````markdown
 :::controls{state=complaint}
-- type: radio
+- type: segmented
   label: Channel
   options: [{ label: E-mail, value: email }, { label: Phone, value: phone }]
 - type: select
@@ -47,7 +47,7 @@ flowchart LR
 - **`:::controls{state=name}`** — a named state, rendered where it is written; page-wide unless
   marked `local` (see *Page scope and local scope*).
   The name is lowercase letters, digits, `-`, `_`. One bar per state; a page may have several.
-  Controls: `select`, `radio`, `checkbox`, `text`, `number` (same keys as a demo bar — `label`,
+  Controls: `select`, `segmented`, `radio`, `checkbox`, `text`, `number` (same keys as a demo bar — `label`,
   `name`, `options`, `value`). **No buttons and no bindings**: a state only holds values.
 - **`:::when{state.control=value …}`** — its content (any markdown, directives, diagrams, tables)
   shows only while every condition holds; several attributes are ANDed. A bare

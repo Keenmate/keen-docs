@@ -12,7 +12,7 @@ defmodule KeenDocs.Extensions.ControlsBar do
         label: Open the Numbers context
         call: controller.openWith        # a method path on the element
         args: [":n 1"]
-      - type: radio
+      - type: segmented
         label: open-key
         attribute: open-key              # setAttribute; a null value removes it
         options: [k, p, { label: "(off)", value: "" }]
@@ -22,7 +22,8 @@ defmodule KeenDocs.Extensions.ControlsBar do
         options: [{ label: English, value: en }, { label: Čeština, value: cs }]
       :::
 
-  * `type` — `button`, `select`, `radio` (a segmented group), `checkbox`, `text`, `number`.
+  * `type` — `button`, `select`, `segmented` (a row of joined buttons, one chosen), `radio` (a
+    plain radio group), `checkbox`, `text`, `number`.
   * Bindings (demo bars only, at most one) — `attribute:` (string values; `true` → present,
     `false` / `null` → removed), `property:` (the YAML value as is), `call:` + `args:` (buttons).
     A control without one is handled in `:::run` by `control(name, fn)`.
@@ -37,7 +38,8 @@ defmodule KeenDocs.Extensions.ControlsBar do
 
   alias KeenMarkdown.HTML
 
-  @types ~w(button select radio checkbox text number)
+  @types ~w(button select segmented radio checkbox text number)
+  @choices ~w(select segmented radio)
   @bindings ~w(attribute property call)
 
   @doc """
@@ -83,7 +85,7 @@ defmodule KeenDocs.Extensions.ControlsBar do
       kind == :state and bindings != [] -> {:error, "a page-state bar drives no element — drop `#{hd(bindings)}`"}
       length(bindings) > 1 -> {:error, "use at most one of #{Enum.join(@bindings, ", ")}"}
       Map.has_key?(item, "call") and type != "button" -> {:error, "`call` only works on a button"}
-      type in ~w(select radio) and options(item["options"]) in [nil, []] -> {:error, "a #{type} needs `options`"}
+      type in @choices and options(item["options"]) in [nil, []] -> {:error, "a #{type} needs `options`"}
       true -> {:ok, build(item, type, label)}
     end
   end
@@ -150,7 +152,7 @@ defmodule KeenDocs.Extensions.ControlsBar do
   The values a condition may test for this control (`:any` for free text / numbers), as text.
   """
   def allowed(%{"type" => "checkbox"}), do: ["true", "false"]
-  def allowed(%{"type" => t, "options" => opts}) when t in ~w(select radio), do: Enum.map(opts, &text(&1["value"]))
+  def allowed(%{"type" => t, "options" => opts}) when t in @choices, do: Enum.map(opts, &text(&1["value"]))
   def allowed(_), do: :any
 
   @doc "How a condition reads to a person: `Channel = Phone`, `VIP customer`, `not VIP customer`."
@@ -209,24 +211,10 @@ defmodule KeenDocs.Extensions.ControlsBar do
     field(c, uid, [~s(<select id="#{uid}" class="kd-control__input" data-kd-control="#{i}">), opts, "</select>"])
   end
 
-  defp control_html(%{"type" => "radio"} = c, uid, i) do
-    segs =
-      c["options"]
-      |> Enum.with_index()
-      |> Enum.map(fn {o, j} ->
-        checked = if o["value"] == c["value"], do: " checked", else: ""
-
-        ~s(<label class="kd-control__segment"><input type="radio" name="#{uid}" value="#{j}"#{checked} data-kd-control="#{i}"><span>#{HTML.esc(o["label"])}</span></label>)
-      end)
-
-    [
-      ~s(<div class="kd-control" role="radiogroup" aria-labelledby="#{uid}">),
-      ~s(<span class="kd-control__label" id="#{uid}">#{HTML.esc(c["label"])}</span>),
-      ~s(<span class="kd-control__segments">),
-      segs,
-      "</span></div>"
-    ]
-  end
+  # Both are a native radio group (keyboard, screen readers, `:checked` styling for free); they
+  # differ only in looks — joined buttons with the radio hidden, or plain radios with their labels.
+  defp control_html(%{"type" => "segmented"} = c, uid, i), do: radio_group(c, uid, i, "segments", "segment")
+  defp control_html(%{"type" => "radio"} = c, uid, i), do: radio_group(c, uid, i, "options", "option")
 
   defp control_html(%{"type" => "checkbox"} = c, uid, i) do
     checked = if c["value"] in [true, "true"], do: " checked", else: ""
@@ -236,6 +224,25 @@ defmodule KeenDocs.Extensions.ControlsBar do
 
   defp control_html(%{"type" => type} = c, uid, i) when type in ~w(text number) do
     field(c, uid, ~s(<input type="#{type}" id="#{uid}" class="kd-control__input" value="#{HTML.esc(to_string(c["value"]))}" data-kd-control="#{i}">))
+  end
+
+  defp radio_group(c, uid, i, group, item) do
+    items =
+      c["options"]
+      |> Enum.with_index()
+      |> Enum.map(fn {o, j} ->
+        checked = if o["value"] == c["value"], do: " checked", else: ""
+
+        ~s(<label class="kd-control__#{item}"><input type="radio" name="#{uid}" value="#{j}"#{checked} data-kd-control="#{i}"><span>#{HTML.esc(o["label"])}</span></label>)
+      end)
+
+    [
+      ~s(<div class="kd-control" role="radiogroup" aria-labelledby="#{uid}">),
+      ~s(<span class="kd-control__label" id="#{uid}">#{HTML.esc(c["label"])}</span>),
+      ~s(<span class="kd-control__#{group}">),
+      items,
+      "</span></div>"
+    ]
   end
 
   defp field(c, uid, input),

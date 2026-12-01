@@ -10,7 +10,7 @@ a link to this page keeps it (`?complaint.channel=phone`), so you can send a col
 situation you mean.
 
 :::controls{state=complaint}
-- type: radio
+- type: segmented
   label: Channel
   options:
     - { label: E-mail, value: email }

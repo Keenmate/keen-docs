@@ -108,7 +108,7 @@ if (states.size) {
         for (const input of bar.querySelectorAll(`[data-kd-control="${i}"]`)) {
           if (input === document.activeElement && (c.type === "text" || c.type === "number")) continue;
           if (c.type === "checkbox") input.checked = v === true;
-          else if (c.type === "radio") input.checked = text(c.values[Number(input.value)]) === text(v);
+          else if (c.type === "radio" || c.type === "segmented") input.checked = text(c.values[Number(input.value)]) === text(v);
           else if (c.type === "select") input.value = String(c.values.findIndex((x) => text(x) === text(v)));
           else input.value = text(v);
         }

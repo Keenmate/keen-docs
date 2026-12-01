@@ -20,7 +20,7 @@ app. Three directives, each one job:
 <web-command-palette></web-command-palette>
 :::
 :::controls                  ← the knobs (optional) — a bar above the live area, not in the source
-- type: radio
+- type: segmented
   label: open-key
   attribute: open-key
   options: [k, p, { label: "(off)", value: "" }]
@@ -89,14 +89,14 @@ A YAML list. Each control: `type`, `label`, at most one binding, plus options/va
 
 | Key | Meaning |
 |---|---|
-| `type` | `button`, `select`, `radio` (rendered as a segmented group), `checkbox`, `text`, `number` |
+| `type` | `button`, `select`, `segmented` (a row of joined buttons, one chosen), `radio` (a plain radio group), `checkbox`, `text`, `number` |
 | `label` | required; shown before the control (a button's text) |
 | `attribute: name` | `setAttribute(name, String(v))`; `true` → present (`""`), `false` / `null` → removed |
 | `property: name` | `el[name] = v` — the YAML value as is (number, bool, map, list) |
 | `call: path` + `args: […]` | buttons only; a method path on the element, e.g. `controller.openWith` |
 | *(no binding)* | handled in `:::run` with `control(name, fn)` |
 | `name` | the handle for `control()`; defaults to the label slugified |
-| `options` | for select / radio: scalars or `{ label, value }` maps; values keep their YAML types |
+| `options` | for select / segmented / radio: scalars or `{ label, value }` maps; values keep their YAML types |
 | `value` | the initial value; default = first option, `false` (checkbox), `0` (number), `""` |
 | `variant: primary` | a button's accent style (others are secondary) |
 
@@ -137,7 +137,7 @@ pops its flag and emits nothing — or an error box when it wasn't paired. Deter
 
 Stray block / prose between demo and controls ("must directly follow a :::demo"), a second
 `:::controls` on one demo, unknown `type`, missing `label`, two bindings, `call` on a non-button, a
-select/radio without `options`, a body that isn't a YAML list. Labels and option text are escaped.
+select/segmented/radio without `options`, a body that isn't a YAML list. Labels and option text are escaped.
 
 ### The runtime
 

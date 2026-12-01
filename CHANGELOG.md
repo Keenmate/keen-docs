@@ -6,6 +6,14 @@ everything lives under Unreleased until the first tagged version.
 
 ## [Unreleased]
 
+### Changed — `segmented` and `radio` are two control types (2026-12-01)
+
+What was `type: radio` drew a row of joined buttons; it is now **`type: segmented`**. **`type: radio`**
+is a plain radio group (native radios with their labels). Both are the same native radio group
+underneath — keyboard, screen readers, `:::when`, bindings and `control()` treat them alike. No alias:
+every existing panel (examples, `form-integration.md`, web-commandpalette-docs) now says `segmented`.
+The reference page `examples/complaint-handling/docs/main/controls.md` shows every control type.
+
 ### Fixed — clicking a segmented control deep in a page scrolled the whole layout away (2026-12-01)
 
 The hidden radio inside a segment (`.kd-control__segment input`, `position: absolute`) had no

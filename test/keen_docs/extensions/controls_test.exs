@@ -15,7 +15,7 @@ defmodule KeenDocs.Extensions.ControlsTest do
     call: controller.openWith
     args: [":n 1"]
     variant: primary
-  - type: radio
+  - type: segmented
     label: open-key
     attribute: open-key
     options: [k, p, { label: "(off)", value: "" }]
@@ -61,11 +61,12 @@ defmodule KeenDocs.Extensions.ControlsTest do
   end
 
   test "the bindings travel as JSON; option values keep their YAML types" do
-    [button, radio, select] = spec(body(":::demo\n<x-el></x-el>\n:::\n" <> @controls))
+    [button, segmented, select] = spec(body(":::demo\n<x-el></x-el>\n:::\n" <> @controls))
 
     assert button == %{"type" => "button", "label" => "Open", "name" => "open", "call" => "controller.openWith", "args" => [":n 1"], "value" => "", "values" => [], "labels" => []}
-    assert radio["attribute"] == "open-key"
-    assert radio["values"] == ["k", "p", ""]
+    assert segmented["type"] == "segmented"
+    assert segmented["attribute"] == "open-key"
+    assert segmented["values"] == ["k", "p", ""]
     assert select["name"] == "lang"
     assert select["value"] == "cs"
   end
@@ -124,7 +125,7 @@ defmodule KeenDocs.Extensions.ControlsTest do
   describe "page state and :::when" do
     @state """
     :::controls{state=complaint}
-    - type: radio
+    - type: segmented
       label: Channel
       options: [{ label: E-mail, value: email }, { label: Phone, value: phone }]
     - type: checkbox
@@ -212,9 +213,31 @@ defmodule KeenDocs.Extensions.ControlsTest do
     end
   end
 
+  test "segmented is joined buttons, radio a plain radio group — the same native radios underneath" do
+    bar = fn type -> body(":::controls{state=s}
+- type: #{type}
+  label: Size
+  options: [small, large]
+:::
+") end
+
+    assert bar.("segmented") =~ ~s(<span class="kd-control__segments"><label class="kd-control__segment"><input type="radio" name="kd-state-s-c0" value="0" checked)
+    assert bar.("radio") =~ ~s(<span class="kd-control__options"><label class="kd-control__option"><input type="radio" name="kd-state-s-c0" value="0" checked)
+    assert bar.("radio") =~ ~s(role="radiogroup")
+    assert body(":::controls{state=s}
+- type: radio
+  label: Size
+:::
+") =~ "a radio needs `options`"
+    assert body(@state <> ":::when{complaint.channel=fax}
+x
+:::
+") =~ "use one of: email, phone"
+  end
+
   describe "local states" do
     defp role_bar(name, flags \\ "") do
-      ":::controls{state=#{name}#{flags}}\n- type: radio\n  label: Role\n  options: [user, admin]\n:::\n"
+      ":::controls{state=#{name}#{flags}}\n- type: segmented\n  label: Role\n  options: [user, admin]\n:::\n"
     end
 
     defp example(name, flags \\ "") do

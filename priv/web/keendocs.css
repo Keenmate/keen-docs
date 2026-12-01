@@ -97,6 +97,10 @@ body {
 .kd-control__segment input { position: absolute; top: 0; left: 0; margin: 0; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
 .kd-control__segment span { display: block; padding: 0.48rem 1.04rem; background: var(--base-main-bg, #fff); color: var(--base-text-color-1, #1a2233); font-size: 1.28rem; line-height: 1.6; }
 .kd-control__segment input:checked + span { background: var(--base-primary-color, #2563eb); color: var(--base-on-primary-text-color, #fff); }
+/* radio: a plain radio group — native radios, wrapping when the row is full */
+.kd-control__options { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 1.2rem; }
+.kd-control__option { display: inline-flex; align-items: center; gap: 0.48rem; margin: 0; cursor: pointer; color: var(--base-text-color-1, #1a2233); font-size: 1.36rem; }
+.kd-control__option input { accent-color: var(--base-primary-color, #2563eb); width: 1.6rem; height: 1.6rem; margin: 0; }
 .kd-control--check { cursor: pointer; }
 .kd-control--check input { accent-color: var(--base-primary-color, #2563eb); width: 1.6rem; height: 1.6rem; margin: 0; }
 .kd-out--first { margin-top: 0; }

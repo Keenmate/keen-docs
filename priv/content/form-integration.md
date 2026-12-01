@@ -130,7 +130,7 @@ A page-state bar holds named values for the whole page; `:::when` blocks show on
 condition holds. Every branch is in the HTML, captioned — without JavaScript all of them show.
 
 :::controls{state=form}
-- type: radio
+- type: segmented
   label: Submit as
   options: [{ label: JSON, value: json }, { label: Form data, value: form }]
 - type: checkbox

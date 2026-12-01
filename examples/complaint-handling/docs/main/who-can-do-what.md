@@ -13,7 +13,7 @@ link (this page has `controls: local` in its front matter).
 ## Reopening a closed complaint
 
 :::controls{state=reopen}
-- type: radio
+- type: segmented
   label: Who asks
   name: who
   options: [{ label: Customer, value: customer }, { label: Agent, value: agent }, { label: Team lead, value: lead }]
@@ -119,7 +119,7 @@ Deadlines are counted in working days, Monday to Friday, excluding public holida
   label: Amount
   name: amount
   options: [{ label: Up to 50 EUR, value: small }, { label: 50–500 EUR, value: medium }, { label: Over 500 EUR, value: large }]
-- type: radio
+- type: segmented
   label: Who issues it
   name: who
   options: [{ label: Agent, value: agent }, { label: Team lead, value: lead }]
@@ -223,7 +223,7 @@ Every step below is logged on the ticket with who did it and when. The log is wh
 ## Seeing the customer's history
 
 :::controls{state=history}
-- type: radio
+- type: segmented
   label: Who looks
   name: who
   options: [{ label: Agent, value: agent }, { label: Team lead, value: lead }, { label: Auditor, value: auditor }]
@@ -300,7 +300,7 @@ Every step below is logged on the ticket with who did it and when. The log is wh
 ## Escalating to legal
 
 :::controls{state=legal}
-- type: radio
+- type: segmented
   label: Trigger
   name: trigger
   options: [{ label: Customer mentions a lawyer, value: lawyer }, { label: Regulator letter, value: regulator }, { label: Data breach, value: breach }]
@@ -430,11 +430,11 @@ Deadlines are counted in working days, Monday to Friday, excluding public holida
 ## Changing the severity
 
 :::controls{state=severity}
-- type: radio
+- type: segmented
   label: Direction
   name: direction
   options: [{ label: Up, value: up }, { label: Down, value: down }]
-- type: radio
+- type: segmented
   label: Who changes it
   name: who
   options: [{ label: Agent, value: agent }, { label: Team lead, value: lead }]
