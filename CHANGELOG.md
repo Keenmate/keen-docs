@@ -32,7 +32,8 @@ on the page (`page` on a bar overrides it).
 - A local bar and the `:::when` blocks it drives are framed as one box, the bar as its header
   (`.kd-scope`) — when they are siblings and the run starts and ends with the state's own blocks.
 - Local pins take turns: the strip shows the last local bar scrolled past, also between examples,
-  until its example has left the screen and the next bar is on screen.
+  until its example has left the screen and the next bar is on screen (the last one hides with its
+  example).
 - The pin strip now overlays the top edge (zero-height dock) instead of reserving space with a
   scroll correction, which flip-flopped at the end of the page; visibility is checked on scroll
   (passive, once a frame) instead of by IntersectionObservers, which missed small final scrolls.

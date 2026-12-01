@@ -168,7 +168,7 @@ if (states.size) {
   // A page state's pin shows while its bar is scrolled away above AND a :::when reading it is on
   // screen. Local states take turns: the pin shows the last local bar scrolled past — also in the
   // prose between examples — until its example (its frame, or its :::when blocks) has left the screen
-  // and the next local bar is on screen to take its place. "On screen" is read live and excludes
+  // and the next local bar is on screen to take its place. The last one hides with its example. "On screen" is read live and excludes
   // what sits behind the dock.
   // The strips live in one dock, moved to the top of the content's scroll box and sticky there. The
   // dock has no height: a strip covers the top edge of the content, as the navbar does, so showing or
@@ -259,7 +259,7 @@ if (states.size) {
     const locals = pins.filter((p) => p.s.local);
     const i = locals.findLastIndex((p) => p.away());
     const next = locals[i + 1];
-    const current = i >= 0 && (locals[i].reading() || !(next && visible(next.bar))) ? locals[i] : null;
+    const current = i >= 0 && (locals[i].reading() || (next && !visible(next.bar))) ? locals[i] : null;
     for (const p of pins) {
       p.summary();
       const show = p.open() || (p.s.local ? p === current : p.away() && p.reading());

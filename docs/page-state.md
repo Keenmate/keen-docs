@@ -138,7 +138,8 @@ frontend-runtime rule).
   screen. Several page states stack.
 - **Local states take turns**: the strip shows the last local bar scrolled past — also in the prose
   between examples — until its example (its frame, or its `:::when`s) has left the screen *and* the
-  next local bar is on screen to take its place.
+  next local bar is on screen to take its place. After the last local bar there's nothing to wait
+  for: its strip hides once its example has left the screen.
 - A full-width, opaque band (accent edge on the left) — part of the chrome, not a pill floating over
   the text. (The first version was a floating pill: easy to miss, yet in the way.)
 - The runtime moves every strip into one `.kd-state-dock`, the first child of the content's **scroll
