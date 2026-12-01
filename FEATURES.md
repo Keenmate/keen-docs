@@ -95,7 +95,7 @@ Plug into the same behaviour; installed server-side; content repos stay pure dat
 | `:::demo` | Mounts the raw markup **live** + shows its source (raw body) | ✅ |
 | `:::run` | Behavior JS bound to the **preceding** demo, emitted to the footer; `out()` prints into the demo's live pane, `control(name, fn)` reads its controls | ✅ |
 | `:::controls` | A YAML list of controls for the preceding demo, drawn **inside** it above the live area and kept out of its source. Paired on the whole tree before rendering (no client-side moving); a stray or malformed block shows why. Runtime: `priv/web/keendocs/controls.js`, loaded once per page | ✅ |
-| `:::controls{state=…}` | A named **page state**: a bar where it is written, plus a pin that sticks under the navbar while content reading it is on screen. Values travel in the URL (`?state.control=value`) | ✅ |
+| `:::controls{state=…}` | A named **page state**: a bar where it is written, plus a strip docked at the top of the content (under the navbar) while content reading it is on screen. Values travel in the URL (`?state.control=value`) | ✅ |
 | `:::when{state.control=value}` | Content shown only while its conditions hold (ANDed). Every branch rendered on the server with a caption; without JS all show | ✅ |
 | `:::code{lang=…}` | Copyable highlighted source (no execution) — via the lib's Code ext | ✅ |
 | `cdn_package` | Loads the documented `web-*` component from jsdelivr, **pinned to the doc version** — or, for a path starting with `/`, a build shipped in the content bundle | ✅ |

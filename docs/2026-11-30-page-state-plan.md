@@ -43,8 +43,9 @@ Controls produce **page state**. Targets react to it:
    that document the attribute itself); elsewhere it is a render-time error box. `call: clear`
    invokes a method. `control(name, fn)` in `:::run` stays as the escape hatch.
 5. **The pin**: while the bar is scrolled away and a `:::when` reading the state is on screen, a
-   compact summary sticks under the navbar and opens the controls as a popover. *Built; waiting for
-   the owner's look before it's final.*
+   strip docks at the top of the content (full-width band in the scroll box, taking real space) and
+   opens the controls as a popover. *Was a floating pill first — the owner found it both easy to miss
+   and in the way (2026-12-01).*
 6. **State in the URL** (`?complaint.channel=phone`), non-default values only, `replaceState`.
 7. **No JS / print**: without JavaScript every branch shows, captioned. With JavaScript, print shows
    the selected situation (the captions say which).

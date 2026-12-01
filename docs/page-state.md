@@ -99,15 +99,21 @@ No globals: state lives in the module; demos' bars keep theirs on the bar (`bar.
 ## The pin
 
 A long page scrolls far past its bar. While the bar is scrolled away above **and** a `:::when`
-reading the state is on screen, a compact summary sticks under the navbar: "Channel: Phone ·
-Severity: Major · VIP customer: yes ▾". Clicking it opens the full controls as a popover
-(`pureCss.menus.open` — Esc / outside click close it, per the frontend-runtime rule).
+reading the state is on screen, a **strip** docks at the top of the content, right under the
+navbar: "Channel: Phone · Severity: Major · VIP customer: yes ▾". Clicking it opens the full
+controls as a popover (`pureCss.menus.open` — Esc / outside click close it, per the
+frontend-runtime rule).
 
-- The pin is a **zero-height sticky** slot right after the bar (`top: var(--kd-pin-top, 5.6rem)`,
-  under pure-css' 4.8rem fixed navbar), so it takes no space and causes no layout shift; it sticks
-  within the bar's parent.
-- Visibility comes from two `IntersectionObserver`s (the bar; the state's `:::when` blocks), with the
-  navbar's height as the top margin — no scroll or resize listener.
+- A full-width, opaque band (accent edge on the left) — it reads as part of the chrome, not a pill
+  floating over the text. (The first version was a floating pill: easy to miss, yet in the way.)
+- The runtime moves every state's strip into one `.kd-state-dock`, the first child of the content's
+  **scroll box** (`.pc-layout__content` in the shell; the page's `main`/`article` when the whole
+  document scrolls), `position: sticky; top: var(--kd-pin-top, 0)`. Several states stack.
+- The strip takes real space; showing or hiding it corrects the scroll by its height, so the text
+  being read doesn't move.
+- Visibility: two `IntersectionObserver`s rooted at the scroll box (the bar; the state's `:::when`
+  blocks) trigger the check, and the bar's position is read live — a jump past the bar (an anchor
+  link) never makes it intersect, so no observer entry would report it. No scroll or resize listener.
 - Hidden in print.
 
 ## Errors (shown on the page, `kd-demo-orphan`)

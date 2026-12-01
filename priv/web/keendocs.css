@@ -104,13 +104,15 @@ body {
 /* The pin: a zero-height sticky slot under the fixed navbar (4.8rem, pure-css' .pc-navbar), so it
    takes no space in the flow; its summary floats over the content while the state's bar is
    scrolled away. The panel is a pureCss menu layer, positioned by pure-css when open. */
-.kd-state-pin { position: sticky; top: var(--kd-pin-top, 5.6rem); z-index: 30; height: 0; }
-.kd-state-pin__summary { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0.48rem 1.2rem; border: 1px solid var(--base-border-color, #cbd5e1); border-radius: 999px; background: var(--base-main-bg, #fff); color: var(--base-text-color-1, #1a2233); font: inherit; font-size: 1.28rem; font-weight: 600; box-shadow: 0 0.2rem 0.8rem rgba(0, 0, 0, 0.12); cursor: pointer; }
-.kd-state-pin__summary:hover { border-color: var(--base-primary-color, #2563eb); }
+.kd-state-dock { position: sticky; top: var(--kd-pin-top, 0); z-index: 30; }
+.kd-state-pin { display: flex; align-items: center; padding: 0.64rem 3.2rem; background: var(--base-main-bg, #fff); border-bottom: 1px solid var(--base-border-color, #cbd5e1); border-left: 0.4rem solid var(--base-primary-color, #2563eb); box-shadow: 0 0.2rem 0.6rem rgba(0, 0, 0, 0.08); }
+.kd-state-pin[hidden] { display: none; }
+.kd-state-pin__summary { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0.4rem 1.2rem; border: 1px solid var(--base-border-color, #cbd5e1); border-radius: var(--pc-border-radius, 6px); background: transparent; color: var(--base-text-color-1, #1a2233); font: inherit; font-size: 1.36rem; font-weight: 600; cursor: pointer; }
+.kd-state-pin__summary:hover, .kd-state-pin--open .kd-state-pin__summary { border-color: var(--base-primary-color, #2563eb); }
 .kd-state-pin__panel { display: none; z-index: 40; }
 .kd-state-pin--open .kd-state-pin__panel { display: block; }
 .kd-state-pin__panel .kd-controls { margin: 0; background: var(--base-main-bg, #fff); box-shadow: 0 0.4rem 1.6rem rgba(0, 0, 0, 0.16); }
-@media print { .kd-state-pin { display: none; } }
+@media print { .kd-state-dock, .kd-state-pin { display: none; } }
 .kd-demo-orphan { border-left: 4px solid var(--base-danger-color, #dc3545); background: var(--base-danger-bg-subtle, #fdecee); padding: 1.2rem 1.6rem; border-radius: 0.6rem; font-size: 1.44rem; }
 
 /* ---- keen-phoenix-svelte islands (KeenDocs.Extensions.App) ---- */

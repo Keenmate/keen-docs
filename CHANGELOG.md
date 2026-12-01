@@ -6,6 +6,14 @@ everything lives under Unreleased until the first tagged version.
 
 ## [Unreleased]
 
+### Changed — the page-state pin is a strip docked at the top of the content (2026-12-01)
+
+The floating pill (a zero-height sticky slot after the bar) was easy to miss yet hid the text under
+it. It is now a full-width, opaque strip moved into a `.kd-state-dock` at the top of the content's
+scroll box, sticky under the navbar; showing / hiding it corrects the scroll so the text doesn't
+move. Also fixed: jumping past the bar (an anchor link) never showed the pin — the bar's position is
+now read live instead of from the observer's last entry.
+
 ### Fixed — the shell slid under the navbar (2026-12-01)
 
 The document was 100vh + 4.8rem tall: pure-css' `.pc-layout` top margin collapsed through the

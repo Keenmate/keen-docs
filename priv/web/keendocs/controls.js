@@ -160,21 +160,39 @@ if (states.size) {
   }
   applyWhens();
 
-  // ── the pin: a compact copy under the navbar ──────────────────────────────────────────────────
+  // ── the pin: a strip docked at the top of the content ─────────────────────────────────────────
   // Shown while the state's bar is scrolled away above AND a :::when reading the state is on screen.
-  // The summary opens the copy of the controls as a pureCss menu layer (Esc / outside close).
+  // The strips live in one dock, moved to the top of the content's scroll box and sticky there: they
+  // take real space (nothing hides behind them), and showing / hiding one corrects the scroll by its
+  // height so the text being read doesn't move. The summary opens the copy of the controls as a
+  // pureCss menu layer (Esc / outside close).
   const pins = new Map();
-  const navbar = document.querySelector(".pc-navbar");
-  const top = navbar ? navbar.getBoundingClientRect().height : 0;
+  const scrollBox = (el) => {
+    for (let n = el.parentElement; n && n !== document.body; n = n.parentElement) {
+      if (/(auto|scroll)/.test(getComputedStyle(n).overflowY)) return n;
+    }
+    return null;
+  };
+  const firstPin = document.querySelector(".kd-state-pin[data-kd-pin]");
+  const box = firstPin && scrollBox(firstPin);
+  const scroller = box || document.scrollingElement;
+  const dock = document.createElement("div");
+  dock.className = "kd-state-dock";
+  if (firstPin) (box || firstPin.closest("main, article") || document.body).prepend(dock);
   for (const s of states.values()) {
     const pin = document.querySelector(`.kd-state-pin[data-kd-pin="${CSS.escape(s.name)}"]`);
     if (!pin || !("IntersectionObserver" in window)) continue;
+    dock.append(pin);
     const button = pin.querySelector(".kd-state-pin__summary");
     const panel = pin.querySelector(".kd-state-pin__panel");
     const bar = s.bars[0];
     const readers = whens.filter((w) => w.conds.some(([st]) => st === s.name)).map((w) => w.el);
-    let barAway = false;
     const onScreen = new Set();
+    // The bar is away once it ends above the visible area. Read live, not from the observer: a jump
+    // (an anchor link) from below the bar to past it never makes it intersect, so no entry reports it.
+    const navbar = box ? null : document.querySelector(".pc-navbar");
+    const cut = navbar ? Math.round(navbar.getBoundingClientRect().height) : 0;
+    const barAway = () => bar.getBoundingClientRect().bottom <= (box ? box.getBoundingClientRect().top : cut);
 
     const close = () => {
       const ov = window.pureCss && pureCss.overlay;
@@ -182,8 +200,14 @@ if (states.size) {
     };
     const update = () => {
       button.textContent = s.spec.map((c) => `${c.label}: ${shown(c, s.values.get(c.name))}`).join(" · ") + " ▾";
-      const show = pin.classList.contains("kd-state-pin--open") || (barAway && [...onScreen].some((el) => !el.classList.contains("kd-when--off")));
-      if (pin.hidden === show) pin.hidden = !show;
+      const show = pin.classList.contains("kd-state-pin--open") || (barAway() && [...onScreen].some((el) => !el.classList.contains("kd-when--off")));
+      if (pin.hidden !== show) return;
+      // Keep what's on screen where it is: measure something below the dock across the toggle.
+      const ref = [...onScreen][0] || bar;
+      const before = ref.getBoundingClientRect().top;
+      pin.hidden = !show;
+      const shift = ref.getBoundingClientRect().top - before;
+      if (shift) scroller.scrollTop += shift;
     };
 
     button.addEventListener("click", () => {
@@ -199,15 +223,13 @@ if (states.size) {
       }
     });
 
-    const rootMargin = `-${Math.round(top)}px 0px 0px 0px`;
-    new IntersectionObserver((entries) => {
-      for (const e of entries) barAway = !e.isIntersecting && e.boundingClientRect.top < top;
-      update();
-    }, { rootMargin }).observe(bar);
+    // The scroll box is the root; on a page that scrolls as a whole, the fixed navbar is cut off.
+    const options = { root: box, rootMargin: `-${cut}px 0px 0px 0px` };
+    new IntersectionObserver(update, options).observe(bar);
     const io = new IntersectionObserver((entries) => {
       for (const e of entries) e.isIntersecting ? onScreen.add(e.target) : onScreen.delete(e.target);
       update();
-    }, { rootMargin });
+    }, options);
     readers.forEach((el) => io.observe(el));
 
     pins.set(s.name, { update });

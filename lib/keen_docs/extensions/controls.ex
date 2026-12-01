@@ -8,7 +8,7 @@ defmodule KeenDocs.Extensions.Controls do
       drawn *inside* the demo above its live area; its controls drive the demo's element
       (bindings, or `control(name, fn)` in `:::run`). See `KeenDocs.Extensions.Demo`.
     * **A page state** (`:::controls{state=complaint}`) — stands anywhere, rendered where it is
-      written, holds named values for the whole page. A compact copy (the *pin*) sticks under the
+      written, holds named values for the whole page. A compact copy (the *pin*, a strip docked at the top of the content) sticks under the
       navbar while the bar is scrolled away and content reading the state is on screen.
 
   `:::when{complaint.channel=phone complaint.vip=true}` shows its content only while every
@@ -99,9 +99,9 @@ defmodule KeenDocs.Extensions.Controls do
     end
   end
 
-  # The bar where it is written, then its pin: a zero-height sticky slot holding a summary button
-  # (filled by the runtime) and a second copy of the controls in a popover — both copies are views
-  # of one state, kept in sync by the runtime.
+  # The bar where it is written, then its pin: a strip holding a summary button (filled by the
+  # runtime) and a second copy of the controls in a popover — both copies are views of one state,
+  # kept in sync by the runtime, which also moves the strip to the top of the content's scroll box.
   defp state_bar(name, controls) do
     uid = "kd-state-#{name}"
     data = [{"data-kd-state", name}]
