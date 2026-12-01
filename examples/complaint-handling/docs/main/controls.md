@@ -171,11 +171,11 @@ customer".)
   value: 0
 :::
 
-:::when{num.reminders=2}
+:::when{if="num.reminders >= 2"}
 ````
 
-`:::when` compares values as text, so a number matches one exact value — there are no ranges (no
-`>`, no `<`) on purpose. Type 0, 1 or 2:
+The short form `num.reminders=2` matches one exact value; a range needs the full form,
+`if="num.reminders >= 2"` (see *Conditions* below). Type 0, 1, 2 or more:
 
 :::controls{state=num}
 - type: number
@@ -192,11 +192,11 @@ customer".)
 **1** — wait five working days, then send the second one.
 :::
 
-:::when{num.reminders=2}
-**2** — close the ticket "without confirmation".
+:::when{if="num.reminders >= 2"}
+**2 or more** — close the ticket "without confirmation".
 :::
 
-Any other number shows none of the three: nothing above matches it.
+A negative number shows none of the three: nothing above matches it.
 
 ## text
 
@@ -248,7 +248,8 @@ Like a number, a text value matches only exactly. Try `CMP`, `VIP` or `LEGAL`:
 :::when{combo.channel=phone combo.severity=major combo.vip}   ← all three must hold
 ````
 
-Conditions in one `:::when` are ANDed. Write one block per case that matters, not per combination.
+Conditions in one short-form `:::when` are ANDed (for `or`, `not` and the rest, see *Conditions*).
+Write one block per case that matters, not per combination.
 
 :::controls{state=combo}
 - type: segmented
@@ -498,6 +499,7 @@ holds its controls, indented under `controls:`:
       label: Preselect #
       name: pre
       value: 1042
+      when: mode != none
 - group: Columns
   controls:
     - type: checkbox
@@ -536,16 +538,24 @@ holds its controls, indented under `controls:`:
     - type: checkbox
       label: Auto-refresh
       name: auto
+    - type: number
+      label: Every (s)
+      name: every
+      value: 3
+      when: auto
+      inactive: hide
     - type: button
       label: Refresh
       name: refresh
     - type: button
       label: Clear selection
       name: clear
+      when: mode != none
     - type: button
       label: Log selection
       name: log
       variant: primary
+      when: mode in (single, multi)
 :::
 
 :::run
@@ -581,9 +591,11 @@ control('hover', (on) => table.classList.toggle('grid-demo--hover', on));
 control('pre', (n) => { selected.clear(); if (opts.mode !== 'none' && n) selected.add(String(n)); draw(); });
 // Refresh: the rows come back from the "server" in a new order; filter, sort and row limit still apply.
 const refresh = () => { rows.sort(() => Math.random() - 0.5); draw(); out('refreshed at ' + new Date().toLocaleTimeString()); };
-let timer = null;
+let timer = null, auto = false, every = 3;
+const schedule = () => { clearInterval(timer); timer = auto && every > 0 ? setInterval(refresh, every * 1000) : null; };
 control('refresh', refresh);
-control('auto', (on) => { clearInterval(timer); timer = on ? setInterval(refresh, 3000) : null; });
+control('auto', (on) => { auto = on; schedule(); });
+control('every', (n) => { every = n; schedule(); });
 control('clear', () => { selected.clear(); draw(); });
 control('log', () => out(selected.size ? 'selected: ' + [...selected].join(', ') : 'nothing selected'));
 control('col-channel', col(3));
@@ -631,13 +643,14 @@ past this panel after changing something:
       label: Owner
       name: owner
       options: [{ label: Agent, value: agent }, { label: Team lead, value: lead }]
+    - type: checkbox
+      label: Customer confirmed
+      name: confirmed
     - type: number
       label: Reminders sent
       name: reminders
       value: 0
-    - type: checkbox
-      label: Customer confirmed
-      name: confirmed
+      when: not confirmed
 :::
 
 :::when{big.channel=email}
@@ -663,6 +676,68 @@ past this panel after changing something:
 :::when{big.confirmed=false}
 **Not confirmed yet** — wait for the customer, or send a reminder.
 :::
+
+:::when{if="big.severity = major and (big.channel = phone or big.vip)"}
+**Major, and by phone or from a VIP** — the account manager calls back within the hour.
+:::
+
+:::when{if="big.reminders >= 2"}
+**Two reminders and no answer** — close the ticket "without confirmation". (Tick *Customer
+confirmed* and this goes away: *Reminders sent* switches off, and an inactive control reads as
+empty.)
+:::
+
+## Conditions
+
+Two places take a condition: a **`:::when`** (show this content when…) and a control's **`when:`**
+inside a panel (this control only makes sense when…). Both speak the same small language:
+
+| Write | Means |
+|---|---|
+| `a and b`, `a or b`, `not a`, `( … )` | logic — `not` binds tightest, then `and`, then `or`; also `&&` `\|\|` `!` |
+| `channel = phone`, `channel != phone` | equal / not equal (`==`, `<>` too) |
+| `reminders >= 2` (`<` `<=` `>` `>=`) | numbers when both sides are numbers, text order otherwise |
+| `severity in (major, critical)` · `not in` | one of a list |
+| `customer like 'Nov%'` · `not like` | a pattern: `%` any run of characters, `_` exactly one |
+| `prefix startswith 'VIP'` · `endswith` · `contains` | text tests; `not startswith` etc. |
+| `vip` · `not vip` | a bare name is a truth test: a ticked checkbox, any value that isn't empty, `0` or `false` |
+
+Keywords in any case (`AND`, `startsWith`). Values are words (`phone`, `2`, `in-person`) or quoted
+(`'In person'`). `like`, `startswith`, `endswith` and `contains` ignore case; `=` and `in` don't.
+
+**In a `:::when`** a name is `state.control`, and the whole condition goes into `if="…"` (single
+quotes inside it):
+
+````markdown
+:::when{if="big.severity = major and (big.channel = phone or big.vip)"}
+:::when{big.channel=phone big.vip}     ← the short form: equalities, all of them true
+````
+
+**In a panel**, a control's `when:` names the panel's own controls, without a state:
+
+````markdown
+- type: number
+  label: Every (s)
+  when: auto                 ← only when Auto-refresh is ticked
+  inactive: hide             ← hidden while off (default: disabled, greyed, in place)
+- type: button
+  label: Log selection
+  when: mode in (single, multi)
+````
+
+- An **inactive** control stays where it is, greyed out, with a tooltip saying what it waits for
+  ("Only when Auto-refresh"); `inactive: hide` takes it out instead. A group can have `when:` and
+  `inactive:` too — they apply to every control in it, and a group whose controls are all hidden
+  disappears.
+- An inactive control **keeps its value** (turn it back on and it's still there) but **reads as
+  empty** to every condition — so chains switch off together, and a `:::when` testing it doesn't
+  fire. Its value doesn't count in the strip's summary either.
+- Every name and every value is checked when the page is built: a misspelled control, an option a
+  control doesn't have, `>` on a checkbox, a control that depends on itself — each shows as a red
+  notice where the panel or the `:::when` would be.
+
+Try it in the grid demo above: set *Mode* to *none* and *Preselect*, *Clear* and *Log* grey out;
+tick *Auto-refresh* and *Every (s)* appears.
 
 ## Choosing a layout
 

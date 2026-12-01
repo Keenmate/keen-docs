@@ -70,7 +70,7 @@ the old fence role flags (`demo` / `run` / `example`) were retired.
 |---|---|---|
 | `:::controls{state=name}` | raw YAML list | a named state for the whole page — the reader picks the situation |
 | `:::controls{state=name local}` | raw YAML list | a local state: one example's knobs, framed with its `:::when`s, not in the URL (front matter `controls: local` makes it the page default; `page` overrides) |
-| `:::when{name.control=value …}` | markdown | shown only while every condition holds; every branch is rendered, captioned |
+| `:::when{if="…"}` / `:::when{name.control=value …}` | markdown | shown only while the condition holds (`and` `or` `not` `in` `like` `<` …, or the short form's ANDed equalities); every branch is rendered, captioned |
 
 ### Islands — keen-docs (rare)
 

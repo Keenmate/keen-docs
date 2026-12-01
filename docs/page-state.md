@@ -49,12 +49,42 @@ flowchart LR
   The name is lowercase letters, digits, `-`, `_`. One bar per state; a page may have several.
   Controls: `select`, `segmented`, `radio`, `checkbox`, `text`, `number` (same keys as a demo bar — `label`,
   `name`, `options`, `value`). **No buttons and no bindings**: a state only holds values.
-- **`:::when{state.control=value …}`** — its content (any markdown, directives, diagrams, tables)
-  shows only while every condition holds; several attributes are ANDed. A bare
-  `:::when{complaint.vip}` means `=true`. Values compare as text (`true`, `3`, `phone`).
+- **`:::when{if="…"}`** — its content (any markdown, directives, diagrams, tables) shows only while
+  the condition holds: `if="complaint.severity = major and (complaint.channel = phone or
+  complaint.vip)"`. The language — `and` `or` `not` `( )`, `=` `!=` `<` `<=` `>` `>=`, `in (…)`,
+  `like`, `startswith` / `endswith` / `contains` and their `not` forms — is
+  `KeenDocs.Extensions.Condition`, shared with a panel control's `when:` (see *Conditions* below).
+- **`:::when{state.control=value …}`** — the short form: equalities, all of them true (the
+  attributes arrive as a map, so there is nothing else it could say). A bare `:::when{complaint.vip}`
+  means `=true`. Values compare as text (`true`, `3`, `phone`).
 - A `:::when` may read a state declared **anywhere** on the page, above or below it.
 - Write one `:::when` per condition, not per combination: three channels × VIP is 3 + 2 blocks, not 6.
-- No expression language on purpose — `not` / value lists come only when a real page needs them.
+
+## Conditions
+
+One language for `:::when{if="…"}` and a control's `when:` (`docs/demos.md`). Parsed and checked
+**on the server** (`KeenDocs.Extensions.Condition`) into a small tree carried as JSON —
+`data-kd-when` on a `:::when`, `when` in a bar's spec; `controls.js` only evaluates trees, so the
+grammar lives in one place.
+
+| Form | Meaning |
+|---|---|
+| `a and b`, `a or b`, `not a`, `( … )` | `not` > `and` > `or`; also `&&` `\|\|` `!`; keywords in any case |
+| `x = v`, `x != v` (`==`, `<>`) | text equality |
+| `x < v` … `x >= v` | numeric when both sides are numbers (`^-?\d+(\.\d+)?$`), text order otherwise |
+| `x in (a, b)`, `x not in (…)` | one of |
+| `x like 'a%_'`, `not like` | SQL pattern, case-insensitive |
+| `x startswith v`, `endswith`, `contains` (+ `not`) | case-insensitive |
+| `x` | truth: not `""`, `0` or `false` |
+
+- Values: words (`phone`, `2`, `in-person`) or quoted (`'In person'`; single quotes inside `if="…"`).
+- Checked at render time: unknown state / control, an option the control doesn't have (for `=` /
+  `in`), `<` on a checkbox, unbalanced parentheses — a red notice where the block would be.
+- **An inactive control** (its own `when:` off) **reads as empty** everywhere — so `:::when` blocks
+  testing it don't fire, chains of `when:` switch off together, and the strip doesn't list it.
+  Its value is kept for when it comes back.
+- Captions come from the tree: "When Severity = Major and (Channel = Phone or VIP customer)"; a
+  plain AND keeps the short form's "·".
 
 ## What renders
 

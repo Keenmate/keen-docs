@@ -52,11 +52,13 @@ defmodule KeenDocs.Extensions.ControlsBar do
   The bar carries its spec as JSON; one module (`priv/web/keendocs/controls.js`) wires every bar.
   """
 
+  alias KeenDocs.Extensions.Condition
   alias KeenMarkdown.HTML
 
   @types ~w(button select segmented radio checkbox text number)
   @choices ~w(select segmented radio)
   @bindings ~w(attribute property call)
+  @inactive ~w(hide disable)
 
   @doc """
   Parse a controls body into `{:ok, controls}` or `{:error, message}`. `kind` is `:demo` (a bar
@@ -66,8 +68,9 @@ defmodule KeenDocs.Extensions.ControlsBar do
     case YamlElixir.read_from_string(body) do
       {:ok, list} when is_list(list) and list != [] ->
         with {:ok, sections} <- sections(list),
-             {:ok, controls} <- flatten(sections, kind) do
-          unique_names(controls)
+             {:ok, controls} <- flatten(sections, kind),
+             {:ok, controls} <- unique_names(controls) do
+          conditions(controls)
         end
 
       {:ok, _} ->
@@ -101,14 +104,15 @@ defmodule KeenDocs.Extensions.ControlsBar do
   defp loose(sections), do: Enum.find_value(sections, fn {:control, _, i} -> i; _ -> nil end)
 
   defp section({%{"group" => title} = item, i}) when not is_map_key(item, "type") do
-    extra = Map.keys(item) -- ~w(group collapsed controls)
+    extra = Map.keys(item) -- ~w(group collapsed controls when inactive)
 
     cond do
       not is_binary(title) or title == "" -> {:error, "item #{i}: `group` needs a title"}
-      extra != [] -> {:error, "group `#{title}`: a group takes `group`, `collapsed` and `controls` — `#{hd(extra)}` belongs to a control"}
+      extra != [] -> {:error, "group `#{title}`: a group takes `group`, `collapsed`, `when`, `inactive` and `controls` — `#{hd(extra)}` belongs to a control"}
       item["collapsed"] not in [nil, true, false] -> {:error, "group `#{title}`: `collapsed` is true or false"}
+      item["inactive"] not in [nil | @inactive] -> {:error, "group `#{title}`: `inactive` is hide or disable"}
       not list?(item["controls"]) -> {:error, "group `#{title}` needs `controls:` — a list of controls, indented under it"}
-      true -> {:ok, {:group, %{"title" => title, "collapsed" => item["collapsed"] == true, "at" => i}, item["controls"]}}
+      true -> {:ok, {:group, %{"title" => title, "collapsed" => item["collapsed"] == true, "when" => item["when"], "inactive" => item["inactive"], "at" => i}, item["controls"]}}
     end
   end
 
@@ -162,6 +166,85 @@ defmodule KeenDocs.Extensions.ControlsBar do
     end
   end
 
+  # Each control's condition — its group's `when:` AND its own — parsed and checked against this
+  # panel's controls, stored as a tree under "when" (nil: always active). `inactive: hide` (the
+  # control's, else its group's) hides an inactive control instead of disabling it.
+  defp conditions(controls) do
+    by = Map.new(controls, &{&1["name"], &1})
+
+    lookup = fn raw ->
+      case by[raw] do
+        nil -> {:error, "no control `#{raw}` in this panel"}
+        %{"type" => "button"} -> {:error, "`#{raw}` is a button — it has no value to test"}
+        c -> {:ok, [raw], c}
+      end
+    end
+
+    compile = fn
+      nil, _where -> {:ok, nil}
+      src, where ->
+        with {:error, msg} <- (with {:ok, tree} <- Condition.parse(src), do: Condition.resolve(tree, lookup)),
+             do: {:error, "#{where}: `when` — #{msg}"}
+    end
+
+    with {:ok, controls} <-
+           map_ok(controls, fn c ->
+             g = c["group"] || %{}
+             where = if g["title"], do: "group `#{g["title"]}`", else: "`#{c["name"]}`"
+
+             with {:ok, gw} <- compile.(g["when"], where),
+                  {:ok, cw} <- compile.(c["if"], "`#{c["name"]}`") do
+               tree = Condition.both(gw, cw)
+               hide = (c["inactive"] || g["inactive"]) == "hide"
+               {:ok, c |> Map.delete("if") |> Map.put("when", tree) |> Map.put("hide", hide)}
+             end
+           end),
+         :ok <- acyclic(controls) do
+      {:ok, controls}
+    end
+  end
+
+  # A control can't depend on itself, directly or through others.
+  defp acyclic(controls) do
+    deps = Map.new(controls, fn c -> {c["name"], if(c["when"], do: Enum.map(Condition.refs(c["when"]), &hd/1), else: [])} end)
+
+    Enum.reduce_while(controls, :ok, fn c, :ok ->
+      case cycle(c["name"], deps, []) do
+        nil -> {:cont, :ok}
+        path -> {:halt, {:error, "`when` goes in a circle: #{Enum.join(path, " → ")}"}}
+      end
+    end)
+  end
+
+  defp cycle(name, deps, path) do
+    if name in path do
+      Enum.reverse([name | path]) |> Enum.drop_while(&(&1 != name))
+    else
+      Enum.find_value(deps[name] || [], &cycle(&1, deps, [name | path]))
+    end
+  end
+
+  @doc """
+  Which controls are active at `values` (name → value; default: the declared values) — a control
+  is active when its condition holds, reading every inactive control as empty. Returns name → bool.
+  """
+  def activity(controls, values \\ nil) do
+    values = values || Map.new(controls, &{&1["name"], &1["value"]})
+    by = Map.new(controls, &{&1["name"], &1})
+    Map.new(controls, &{&1["name"], active?(&1, by, values)})
+  end
+
+  @doc "Each control's value as text, empty for an inactive one — what `:::when` reads."
+  def effective(controls, values \\ nil) do
+    values = values || Map.new(controls, &{&1["name"], &1["value"]})
+    by = Map.new(controls, &{&1["name"], &1})
+    Map.new(controls, &{&1["name"], effective(&1, by, values)})
+  end
+
+  defp active?(%{"when" => nil}, _by, _values), do: true
+  defp active?(%{"when" => tree}, by, values), do: Condition.eval(tree, fn [n] -> effective(by[n], by, values) end)
+  defp effective(c, by, values), do: if(active?(c, by, values), do: text(values[c["name"]]), else: "")
+
   @doc """
   A bar's layout from its directive attributes: `cols=N` (1–6) caps how many groups sit side by
   side; without it the groups fill the width.
@@ -192,6 +275,7 @@ defmodule KeenDocs.Extensions.ControlsBar do
       length(bindings) > 1 -> {:error, "use at most one of #{Enum.join(@bindings, ", ")}"}
       Map.has_key?(item, "call") and type != "button" -> {:error, "`call` only works on a button"}
       type in @choices and options(item["options"]) in [nil, []] -> {:error, "a #{type} needs `options`"}
+      item["inactive"] not in [nil | @inactive] -> {:error, "`inactive` is hide or disable"}
       true -> {:ok, build(item, type, label)}
     end
   end
@@ -228,7 +312,9 @@ defmodule KeenDocs.Extensions.ControlsBar do
       "options" => opts,
       "value" => value,
       "variant" => item["variant"],
-      "wide" => item["wide"] == true
+      "wide" => item["wide"] == true,
+      "if" => item["when"],
+      "inactive" => item["inactive"]
     }
   end
 
@@ -281,14 +367,17 @@ defmodule KeenDocs.Extensions.ControlsBar do
     spec =
       Enum.map(controls, fn c ->
         c
-        |> Map.take(~w(type label name attribute property call args value))
+        |> Map.take(~w(type label name attribute property call args value when))
+        |> Map.put("hide", c["hide"] || nil)
         |> Map.put("values", Enum.map(c["options"], & &1["value"]))
         |> Map.put("labels", Enum.map(c["options"], & &1["label"]))
         |> Map.put("group", c["group"] && c["group"]["title"])
         |> Map.reject(fn {_, v} -> v == nil end)
       end)
 
-    html = controls |> Enum.with_index() |> Enum.map(fn {c, i} -> {c, control_html(c, "#{uid}-c#{i}", i)} end)
+    act = activity(controls)
+    by = Map.new(controls, &{&1["name"], &1})
+    html = controls |> Enum.with_index() |> Enum.map(fn {c, i} -> {c, conditional(c, i, act, by, control_html(c, "#{uid}-c#{i}", i))} end)
     {actions, html} = Enum.split_with(html, fn {c, _} -> c["group"]["actions"] end)
     grouped? = Enum.any?(html, fn {c, _} -> c["group"] end)
     class = Enum.join(["kd-controls" | List.wrap(opts[:class])] ++ if(grouped?, do: ["kd-controls--grouped"], else: []), " ")
@@ -297,7 +386,7 @@ defmodule KeenDocs.Extensions.ControlsBar do
 
     body =
       if grouped?,
-        do: html |> Enum.chunk_by(fn {c, _} -> c["group"] end) |> Enum.map(&group_html/1),
+        do: html |> Enum.chunk_by(fn {c, _} -> c["group"] end) |> Enum.map(&group_html(&1, act)),
         else: Enum.map(html, &elem(&1, 1))
 
     # The actions row: the panel's last row, its controls at the end — a Refresh button stays put
@@ -309,19 +398,37 @@ defmodule KeenDocs.Extensions.ControlsBar do
 
   # A group: a fieldset with its title as the legend, or — `collapsed: true` — a closed <details>.
   # The controls above the first heading form a group without a title.
-  defp group_html([{%{"group" => g}, _} | _] = items) do
+  # A group whose every control is hidden hides too (the runtime keeps that up to date).
+  defp group_html([{%{"group" => g}, _} | _] = items, act) do
     fields = [~s(<div class="kd-controls__fields">), Enum.map(items, &elem(&1, 1)), "</div>"]
+    hidden = if Enum.all?(items, fn {c, _} -> c["hide"] and not act[c["name"]] end), do: " hidden", else: ""
 
     cond do
       g == nil ->
-        [~s(<div class="kd-controls__group">), fields, "</div>"]
+        [~s(<div class="kd-controls__group"#{hidden}>), fields, "</div>"]
 
       g["collapsed"] ->
-        [~s(<details class="kd-controls__group"><summary class="kd-controls__legend">#{HTML.esc(g["title"])}</summary>), fields, "</details>"]
+        [~s(<details class="kd-controls__group"#{hidden}><summary class="kd-controls__legend">#{HTML.esc(g["title"])}</summary>), fields, "</details>"]
 
       true ->
-        [~s(<fieldset class="kd-controls__group"><legend class="kd-controls__legend">#{HTML.esc(g["title"])}</legend>), fields, "</fieldset>"]
+        [~s(<fieldset class="kd-controls__group"#{hidden}><legend class="kd-controls__legend">#{HTML.esc(g["title"])}</legend>), fields, "</fieldset>"]
     end
+  end
+
+  # A control with a condition sits in a `display: contents` fieldset — still its grid / row's item
+  # — that is disabled (every input inside, natively) or hidden while the condition is off. Its
+  # tooltip says what it waits for. Server-set for the declared values, so nothing flashes.
+  defp conditional(%{"when" => nil}, _i, _act, _by, html), do: html
+
+  defp conditional(c, i, act, by, html) do
+    why = Condition.describe(c["when"], fn [n] -> by[n] end)
+    off = cond do
+      act[c["name"]] -> ""
+      c["hide"] -> " hidden"
+      true -> " disabled"
+    end
+
+    [~s(<fieldset class="kd-control-if" data-kd-if="#{i}" title="Only when #{HTML.esc(why)}"#{off}>), html, "</fieldset>"]
   end
 
   @doc "A bar (or a `:::when`) that didn't check out: the author sees why, the reader a plain notice."

@@ -11,6 +11,71 @@ const read = (c, input) =>
   : c.values && c.values.length ? c.values[Number(input.value)]
   : input.value;
 
+// Values travel as text in conditions and the URL; String() on both sides.
+const text = (v) => (v == null ? "" : String(v));
+
+// ── conditions: the tree KeenDocs.Extensions.Condition parsed and checked on the server ─────────
+// Only evaluated here, with the server's semantics: text comparison; < <= > >= numeric when both
+// sides are numbers; like / startswith / endswith / contains ignore case; a bare reference is true
+// unless "", "0" or "false". ref = [state, control] (a :::when) or [control] (a panel's when:).
+const isNum = (s) => /^-?\d+(\.\d+)?$/.test(s);
+const like = (s, p) => {
+  const S = [...s], P = [...p];
+  const go = (i, j) =>
+    j === P.length ? i === S.length
+    : P[j] === "%" ? go(i, j + 1) || (i < S.length && go(i + 1, j))
+    : i < S.length && (P[j] === "_" || P[j] === S[i]) && go(i + 1, j + 1);
+  return go(0, 0);
+};
+const evaluate = (t, val) => {
+  const [op, a, b] = t;
+  const low = () => val(a).toLowerCase();
+  switch (op) {
+    case "and": return t.slice(1).every((x) => evaluate(x, val));
+    case "or": return t.slice(1).some((x) => evaluate(x, val));
+    case "not": return !evaluate(a, val);
+    case "is": return !["", "false", "0"].includes(val(a));
+    case "=": return val(a) === b;
+    case "in": return b.includes(val(a));
+    case "like": return like(low(), b.toLowerCase());
+    case "startswith": return low().startsWith(b.toLowerCase());
+    case "endswith": return low().endsWith(b.toLowerCase());
+    case "contains": return low().includes(b.toLowerCase());
+    default: {
+      const x = val(a);
+      const [l, r] = isNum(x) && isNum(b) ? [Number(x), Number(b)] : [x, b];
+      return op === "<" ? l < r : op === "<=" ? l <= r : op === ">" ? l > r : l >= r;
+    }
+  }
+};
+const refsOf = (t) => (t[0] === "and" || t[0] === "or" ? t.slice(1).flatMap(refsOf) : t[0] === "not" ? refsOf(t[1]) : [t[1]]);
+
+// A panel's activity: a control is active when its when: holds, every inactive control read as empty
+// (so a chain — page size needs paging needs rows — switches off together).
+const activity = (spec, values) => {
+  const by = new Map(spec.map((c) => [c.name, c]));
+  const active = (c) => !c.when || evaluate(c.when, ([n]) => value(by.get(n)));
+  const value = (c) => (active(c) ? text(values.get(c.name)) : "");
+  return { by, active, value };
+};
+// Show it: a control's wrapper is disabled (every input inside, natively) or hidden; a group whose
+// every control is hidden hides too.
+const showActivity = (bar, spec, values) => {
+  if (!spec.some((c) => c.when)) return;
+  const { active } = activity(spec, values);
+  spec.forEach((c, i) => {
+    const w = c.when && bar.querySelector(`[data-kd-if="${i}"]`);
+    if (!w) return;
+    const on = active(c);
+    w.disabled = !on && !c.hide;
+    w.hidden = !on && !!c.hide;
+  });
+  for (const g of bar.querySelectorAll(".kd-controls__group")) {
+    const items = [...g.querySelectorAll(":scope > .kd-controls__fields > *")];
+    g.hidden = items.every((w) => w.classList.contains("kd-control-if") && w.hidden);
+  }
+};
+
 // ── demo bars: drive the demo's element ─────────────────────────────────────────────────────────
 for (const bar of document.querySelectorAll(".kd-controls[data-kd-controls]:not([data-kd-state])")) {
   const root = bar.closest(".kd-demo");
@@ -45,11 +110,14 @@ for (const bar of document.querySelectorAll(".kd-controls[data-kd-controls]:not(
           const v = read(c, input);
           values.set(c.name, v);
           apply(c, v);
+          showActivity(bar, spec, values);
           emit(c, v);
         });
       }
     }
   });
+
+  showActivity(bar, spec, values);
 
   // control(name, fn) in :::run — the current value now, then every change / click.
   bar.kdControl = (name, fn) => {
@@ -71,8 +139,6 @@ for (const bar of document.querySelectorAll(".kd-controls[data-kd-state]")) {
   states.get(name).bars.push(bar);
 }
 
-// Values travel as text in :::when conditions and the URL; String() on both sides.
-const text = (v) => (v == null ? "" : String(v));
 const fromText = (c, raw) => {
   if (c.type === "checkbox") return raw === "true" ? true : raw === "false" ? false : undefined;
   if (c.type === "number") return raw !== "" && Number.isFinite(Number(raw)) ? Number(raw) : undefined;
@@ -86,10 +152,13 @@ const shown = (c, v) =>
 
 // A strip's text. A small panel lists every value; a big one (grouped, or over four controls) only
 // what differs from its declared value — twenty "Label: value" pairs is a line nobody reads.
+// An inactive control (its when: off) isn't part of the situation, so it isn't listed.
 const summarize = (s) => {
   const pair = (c) => `${c.label}: ${shown(c, s.values.get(c.name))}`;
-  if (s.spec.length <= 4 && !s.spec.some((c) => c.group)) return s.spec.map(pair).join(" · ");
-  const changed = s.spec.filter((c) => text(s.values.get(c.name)) !== text(c.value));
+  const { active } = activity(s.spec, s.values);
+  const spec = s.spec.filter(active);
+  if (s.spec.length <= 4 && !s.spec.some((c) => c.group)) return spec.map(pair).join(" · ");
+  const changed = spec.filter((c) => text(s.values.get(c.name)) !== text(c.value));
   return changed.length ? changed.map(pair).join(" · ") : `Defaults (${s.spec.length} settings)`;
 };
 
@@ -106,7 +175,7 @@ if (states.size) {
     }
   }
 
-  const whens = [...document.querySelectorAll(".kd-when[data-kd-when]")].map((el) => ({ el, conds: JSON.parse(el.dataset.kdWhen) }));
+  const whens = [...document.querySelectorAll(".kd-when[data-kd-when]")].map((el) => ({ el, tree: JSON.parse(el.dataset.kdWhen) }));
   const tocLinks = [...document.querySelectorAll('.kd-toc a[href^="#"]')];
 
   // Show the inputs a state's value (both copies; never under the reader's caret).
@@ -122,15 +191,18 @@ if (states.size) {
           else input.value = text(v);
         }
       });
+      showActivity(bar, s.spec, s.values);
     }
   };
 
   // Every :::when, then the table of contents: a heading inside a hidden branch drops out of it.
   const applyWhens = () => {
-    for (const { el, conds } of whens) {
-      const on = conds.every(([st, name, v]) => states.has(st) && text(states.get(st).values.get(name)) === v);
-      el.classList.toggle("kd-when--off", !on);
-    }
+    const panels = new Map([...states.values()].map((s) => [s.name, activity(s.spec, s.values)]));
+    const val = ([st, name]) => {
+      const p = panels.get(st);
+      return p && p.by.has(name) ? p.value(p.by.get(name)) : "";
+    };
+    for (const { el, tree } of whens) el.classList.toggle("kd-when--off", !evaluate(tree, val));
     for (const a of tocLinks) {
       const target = document.getElementById(decodeURIComponent(a.hash.slice(1)));
       const li = a.closest("li");
@@ -227,7 +299,7 @@ if (states.size) {
     const panel = pin.querySelector(".kd-state-pin__panel");
     const bar = s.bars[0];
     const frame = s.local ? document.querySelector(`.kd-scope[data-kd-scope="${CSS.escape(s.name)}"]`) : null;
-    const content = frame ? [frame] : whens.filter((w) => w.conds.some(([st]) => st === s.name)).map((w) => w.el);
+    const content = frame ? [frame] : whens.filter((w) => refsOf(w.tree).some(([st]) => st === s.name)).map((w) => w.el);
     const open = () => pin.classList.contains("kd-state-pin--open");
 
     const close = () => {

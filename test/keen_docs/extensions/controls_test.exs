@@ -167,7 +167,7 @@ defmodule KeenDocs.Extensions.ControlsTest do
         :::
         """)
 
-      assert html =~ ~s(<div class="kd-when" data-kd-when="[[&quot;complaint&quot;,&quot;channel&quot;,&quot;email&quot;]]">)
+      assert html =~ ~s(<div class="kd-when" data-kd-when="[&quot;=&quot;,[&quot;complaint&quot;,&quot;channel&quot;],&quot;email&quot;]">)
       assert html =~ ~s(<div class="kd-when__caption">When Channel = E-mail</div>)
       assert html =~ "<strong>24h</strong>"
       assert html =~ ~s(<div class="kd-when kd-when--off")
@@ -184,7 +184,7 @@ defmodule KeenDocs.Extensions.ControlsTest do
 
     test "a bare checkbox condition means true" do
       assert body(@state <> ":::when{complaint.vip}\nx\n:::\n") =~
-               ~s(kd-when kd-when--off" data-kd-when="[[&quot;complaint&quot;,&quot;vip&quot;,&quot;true&quot;]]")
+               ~s(kd-when kd-when--off" data-kd-when="[&quot;=&quot;,[&quot;complaint&quot;,&quot;vip&quot;],&quot;true&quot;]")
     end
 
     test "mistakes are shown, and the branch's content is kept" do
@@ -362,6 +362,99 @@ x
       assert bad.("", actions <> "\n" <> group.("A")) =~ "`actions:` comes last"
       assert bad.("", ok <> "\n" <> actions <> "\n" <> actions) =~ "one `actions:` row per panel"
       assert bad.("{cols=9}", ok) =~ "`cols=9` — a number from 1 to 6"
+    end
+  end
+
+  describe "conditions" do
+    test ":::when{if=…}: the full language, checked, captioned, evaluated at the initial values" do
+      html = body(@state <> ~s(\n:::when{if="complaint.channel = phone or not complaint.vip"}\nx\n:::\n))
+      assert html =~ ~s(<div class="kd-when" data-kd-when="[&quot;or&quot;,)
+      assert html =~ "When Channel = Phone or not VIP customer</div>"
+
+      bad = fn src -> body(@state <> ~s(\n:::when{if="#{src}"}\nx\n:::\n)) end
+      assert bad.("complaint.channel = fax") =~ "`complaint.channel` can't be `fax`"
+      assert bad.("complaint.nope") =~ "state `complaint` has no control `nope`"
+      assert bad.("(complaint.vip") =~ "a `(` isn't closed"
+      assert bad.("complaint.vip > 1") =~ "a checkbox is true or false"
+    end
+
+    @panel """
+    :::demo
+    <x-el></x-el>
+    :::
+    :::controls
+    - type: checkbox
+      label: Paging
+    - type: select
+      label: Page size
+      options: [10, 25]
+      when: paging
+    - type: number
+      label: Jump to page
+      when: page-size = 25
+      inactive: hide
+    - actions:
+        - type: button
+          label: Next page
+          when: paging and page-size in (10, 25)
+    :::
+    """
+
+    test "a panel's when: wraps the control, off at the declared values: disabled, or hidden" do
+      html = body(@panel)
+      assert html =~ ~s(<fieldset class="kd-control-if" data-kd-if="1" title="Only when Paging" disabled><label class="kd-control")
+      # a chain: page size is inactive, so it reads as empty and jump-to is off too
+      assert html =~ ~s(<fieldset class="kd-control-if" data-kd-if="2" title="Only when Page size = 25" hidden>)
+      assert html =~ ~s(data-kd-if="3" title="Only when Paging · Page size is one of 10, 25" disabled><button)
+      refute html =~ ~s(data-kd-if="0")
+
+      spec = spec(html)
+      assert Enum.at(spec, 1)["when"] == ["is", ["paging"]]
+      assert Enum.at(spec, 2)["hide"] == true
+    end
+
+    test "on at the declared values: no disabled, no hidden" do
+      html = body(String.replace(@panel, "label: Paging\n", "label: Paging\n  value: true\n"))
+      assert html =~ ~s(data-kd-if="1" title="Only when Paging">)
+    end
+
+    test "a group's when: applies to each of its controls; a group whose controls are all hidden hides" do
+      html =
+        body("""
+        :::demo
+        <x-el></x-el>
+        :::
+        :::controls
+        - group: Rows
+          controls:
+            - type: select
+              label: Rows
+              options: [10, 100000]
+        - group: Virtual
+          when: rows = 100000
+          inactive: hide
+          controls:
+            - type: number
+              label: Row height
+            - type: checkbox
+              label: Smooth
+              when: row-height > 20
+        :::
+        """)
+
+      assert html =~ ~s(<fieldset class="kd-controls__group" hidden><legend class="kd-controls__legend">Virtual</legend>)
+      assert html =~ ~s(title="Only when Rows = 100000 · Row height &gt; 20" hidden>)
+    end
+
+    test "panel when: mistakes" do
+      bad = fn yaml -> body(":::demo\n<x-el></x-el>\n:::\n:::controls\n#{yaml}\n:::\n") end
+      a = "- type: checkbox\n  label: A\n"
+
+      assert bad.(a <> "- type: checkbox\n  label: B\n  when: c") =~ "`b`: `when` — no control `c` in this panel"
+      assert bad.(a <> "- type: button\n  label: Go\n- type: checkbox\n  label: B\n  when: go") =~ "`go` is a button"
+      assert bad.("- type: checkbox\n  label: A\n  when: b\n- type: checkbox\n  label: B\n  when: a") =~ "`when` goes in a circle: a → b → a"
+      assert bad.(a <> "- type: checkbox\n  label: B\n  when: a\n  inactive: fade") =~ "`inactive` is hide or disable"
+      assert bad.("- group: G\n  when: x\n  controls:\n    - type: checkbox\n      label: A") =~ "group `G`: `when` — no control `x`"
     end
   end
 end

@@ -30,6 +30,7 @@ defmodule KeenDocs.Extensions.Controls do
 
   use KeenMarkdown.Extension
 
+  alias KeenDocs.Extensions.Condition
   alias KeenDocs.Extensions.ControlsBar, as: Bar
   alias KeenMarkdown.{Context, HTML, Renderer}
 
@@ -89,10 +90,12 @@ defmodule KeenDocs.Extensions.Controls do
     {body, ctx} = Renderer.render_nodes(children, ctx)
 
     case conditions(attrs, states) do
-      {:ok, conds} ->
-        on? = Enum.all?(conds, fn {_s, c, v} -> Bar.text(c["value"]) == v end)
-        caption = Enum.map_join(conds, " · ", fn {_s, c, v} -> Bar.describe(c, v) end)
-        data = Enum.map(conds, fn {s, c, v} -> [s, c["name"], v] end)
+      {:ok, tree} ->
+        # Initial values, an inactive control (its own `when:` off) read as empty — as the runtime does.
+        values = Map.new(states, fn {s, controls} -> {s, Bar.effective(controls)} end)
+        on? = Condition.eval(tree, fn [s, n] -> values[s][n] end)
+        caption = Condition.describe(tree, fn [s, n] -> Enum.find(states[s], &(&1["name"] == n)) end)
+        data = tree
 
         {[
            ~s(<div class="kd-when#{if on?, do: "", else: " kd-when--off"}" data-kd-when="#{HTML.esc(Jason.encode!(data))}">),
@@ -156,8 +159,22 @@ defmodule KeenDocs.Extensions.Controls do
 
   # `complaint.channel=phone` → {"complaint", control, "phone"}, checked against the declared states.
   defp conditions(attrs, _states) when map_size(attrs) == 0,
-    do: {:error, "needs a condition, e.g. :::when{complaint.channel=phone}"}
+    do: {:error, ~s(needs a condition, e.g. :::when{complaint.channel=phone} or :::when{if="complaint.vip or complaint.severity = major"})}
 
+  # The full language: :::when{if="…"} (KeenDocs.Extensions.Condition), references as state.control.
+  defp conditions(%{"if" => source} = attrs, states) do
+    lookup = fn raw ->
+      with {:ok, {state, c, _}} <- condition(raw, :any, states), do: {:ok, [state, c["name"]], c}
+    end
+
+    cond do
+      map_size(attrs) > 1 -> {:error, "use either if=\"…\" or the short form (state.control=value …), not both"}
+      not is_binary(source) -> {:error, ~s(if="…" needs a condition)}
+      true -> with {:ok, tree} <- Condition.parse(source), do: Condition.resolve(tree, lookup)
+    end
+  end
+
+  # The short form — state.control=value pairs, all of them true — is the same tree, ANDed equalities.
   defp conditions(attrs, states) do
     Enum.reduce_while(attrs, {:ok, []}, fn {key, value}, {:ok, acc} ->
       case condition(key, value, states) do
@@ -167,8 +184,16 @@ defmodule KeenDocs.Extensions.Controls do
     end)
     |> case do
       # Attributes arrive as a map (no author order), so captions follow the bar's control order.
-      {:ok, acc} -> {:ok, Enum.sort_by(acc, fn {s, c, _} -> {s, Enum.find_index(states[s], &(&1 == c))} end)}
-      error -> error
+      {:ok, acc} ->
+        tree =
+          acc
+          |> Enum.sort_by(fn {s, c, _} -> {s, Enum.find_index(states[s], &(&1 == c))} end)
+          |> Enum.map(fn {s, c, v} -> ["=", [s, c["name"]], v] end)
+
+        {:ok, if(length(tree) == 1, do: hd(tree), else: ["and" | tree])}
+
+      error ->
+        error
     end
   end
 
@@ -178,7 +203,7 @@ defmodule KeenDocs.Extensions.Controls do
     with [state, name] <- String.split(key, ".", parts: 2),
          {:state, {:ok, controls}} <- {:state, Map.fetch(states, state)},
          {:control, c} when c != nil <- {:control, Enum.find(controls, &(&1["name"] == name))},
-         {:value, true} <- {:value, Bar.allowed(c) == :any or value in Bar.allowed(c)} do
+         {:value, true} <- {:value, value == :any or Bar.allowed(c) == :any or value in Bar.allowed(c)} do
       {:ok, {state, c, value}}
     else
       [_] ->
@@ -311,8 +336,7 @@ defmodule KeenDocs.Extensions.Controls do
         [{path ++ [i], {:bar, to_string(name)}}]
 
       {{:directive, "when", attrs, children}, i} ->
-        read = attrs |> Map.keys() |> Enum.map(&(&1 |> String.split(".") |> hd())) |> Enum.uniq()
-        [{path ++ [i], {:when, read}} | walk(children, path ++ [i])]
+        [{path ++ [i], {:when, read_states(attrs)}} | walk(children, path ++ [i])]
 
       {{:directive, _, _, children}, i} when is_list(children) ->
         walk(children, path ++ [i])
@@ -321,6 +345,16 @@ defmodule KeenDocs.Extensions.Controls do
         []
     end)
   end
+
+  # The states a :::when reads — from its expression, or the keys of the short form.
+  defp read_states(%{"if" => source}) when is_binary(source) do
+    case Condition.parse(source) do
+      {:ok, tree} -> tree |> Condition.refs() |> Enum.map(&(&1 |> String.split(".") |> hd())) |> Enum.uniq()
+      _ -> []
+    end
+  end
+
+  defp read_states(attrs), do: attrs |> Map.keys() |> Enum.map(&(&1 |> String.split(".") |> hd())) |> Enum.uniq()
 
   # Pair every demo with the demo bar among the run/controls blocks right after it. `demos` holds
   # one controls body (or nil) per demo; `paired` one boolean per demo-style `:::controls`.

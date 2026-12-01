@@ -97,7 +97,8 @@ Plug into the same behaviour; installed server-side; content repos stay pure dat
 | `:::controls` | A YAML list of controls for the preceding demo, drawn **inside** it above the live area and kept out of its source. Paired on the whole tree before rendering (no client-side moving); a stray or malformed block shows why. Runtime: `priv/web/keendocs/controls.js`, loaded once per page | ✅ |
 | `:::controls{state=…}` | A named **page state**: a bar where it is written, plus a strip docked at the top of the content (under the navbar) while content reading it is on screen. Values travel in the URL (`?state.control=value`) | ✅ |
 | `:::controls{state=… local}` | A **local** state — one example's knobs: framed with the `:::when`s it drives, not in the URL; local strips take turns. Front matter `controls: local` makes it the page default (`page` overrides) | ✅ |
-| `:::when{state.control=value}` | Content shown only while its conditions hold (ANDed). Every branch rendered on the server with a caption; without JS all show | ✅ |
+| `:::when{if="…"}` | Content shown only while its condition holds — `and` / `or` / `not` / `( )`, `=` `!=` `<` `>=`, `in`, `like`, `startswith` / `endswith` / `contains`; the short form `{state.control=value …}` ANDs equalities. Parsed and checked on the server; every branch rendered with a caption; without JS all show | ✅ |
+| control `when:` | A panel control (or group) active only when a condition on its own panel holds: disabled in place, or `inactive: hide`. An inactive control reads as empty to every condition | ✅ |
 | `:::code{lang=…}` | Copyable highlighted source (no execution) — via the lib's Code ext | ✅ |
 | `cdn_package` | Loads the documented `web-*` component from jsdelivr, **pinned to the doc version** — or, for a path starting with `/`, a build shipped in the content bundle | ✅ |
 | `:::app` + `:::props` + `:::placeholder` | keen-phoenix-svelte **island mounts live** on a plain (non-LiveView) page | ✅ |

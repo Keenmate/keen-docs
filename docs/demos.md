@@ -140,6 +140,36 @@ or loose controls, not both.
   to groups, `cols` outside 1–6.
 - No groups → the one-row bar, unchanged.
 
+### Dependent controls: `when:`
+
+A control — or a group, for all of its controls — can be active only when a condition on its own
+panel holds. Same language as `:::when{if="…"}` (`docs/page-state.md` → *Conditions*), names without
+a state:
+
+```
+- type: select
+  label: Page size
+  when: paging
+- type: number
+  label: Every (s)
+  when: auto
+  inactive: hide         # default: disable
+- type: button
+  label: Log selection
+  when: mode in (single, multi)
+```
+
+- The control is wrapped in `<fieldset class="kd-control-if" data-kd-if="i" title="Only when …">`
+  with `display: contents` — still its row's / grid's item. Inactive = the fieldset `disabled`
+  (every input and button inside, natively; greyed) or `hidden` (`inactive: hide`). A group whose
+  controls are all hidden hides too. Server-set for the declared values, so nothing flashes.
+- Evaluation: active when the condition holds, every inactive control **read as empty** — chains
+  switch off together. The value is kept (not re-applied, not cleared) for when it comes back.
+- Checked at render: a name that isn't in the panel, a button as a name (it has no value), an
+  option the control doesn't have, a control depending on itself (directly or in a circle).
+- The spec carries `when` (the tree) and `hide`; `controls.js` re-evaluates after every change, in
+  demo bars and page-state bars (both copies).
+
 ### The actions row
 
 `- actions:` with its controls indented under it, last in the list, is the **actions row**: drawn as

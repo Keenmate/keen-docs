@@ -103,7 +103,7 @@ body {
 .kd-control__option input { accent-color: var(--base-primary-color, #2563eb); width: 1.6rem; height: 1.6rem; margin: 0; }
 .kd-control--check { cursor: pointer; }
 .kd-control--check input { accent-color: var(--base-primary-color, #2563eb); width: 1.6rem; height: 1.6rem; margin: 0; }
-.kd-controls > .kd-control--wide { flex-basis: 100%; }
+.kd-controls > .kd-control--wide, .kd-controls > .kd-control-if > .kd-control--wide { flex-basis: 100%; }
 /* A grouped bar (`- group:` headings): the groups are columns — as many as fit at 26rem, at most
    --kd-cols (`:::controls{cols=N}`) — and inside a group every control is a row of one shared
    label/input grid (subgrid), so the inputs line up. A checkbox or button sits in the input column. */
@@ -113,18 +113,24 @@ body {
 summary.kd-controls__legend { cursor: pointer; }
 details.kd-controls__group:not([open]) > summary.kd-controls__legend { margin-bottom: 0; }
 .kd-controls__fields { display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: center; gap: 0.8rem 1.2rem; }
-.kd-controls__fields > .kd-control { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; }
-.kd-controls__fields > .kd-control--check { grid-column: 2; display: inline-flex; }
-.kd-controls__fields > .kd-btn { grid-column: 2; justify-self: start; }
-.kd-controls__fields > .kd-control--wide { grid-column: 1 / -1; display: flex; flex-direction: column; align-items: stretch; gap: 0.4rem; }
-.kd-controls__fields > .kd-control--check.kd-control--wide { flex-direction: row; align-items: center; }
-.kd-controls__fields > .kd-btn.kd-control--wide { justify-self: stretch; }
+.kd-controls__fields > .kd-control, .kd-controls__fields > .kd-control-if > .kd-control { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; }
+.kd-controls__fields > .kd-control--check, .kd-controls__fields > .kd-control-if > .kd-control--check { grid-column: 2; display: inline-flex; }
+.kd-controls__fields > .kd-btn, .kd-controls__fields > .kd-control-if > .kd-btn { grid-column: 2; justify-self: start; }
+.kd-controls__fields > .kd-control--wide, .kd-controls__fields > .kd-control-if > .kd-control--wide { grid-column: 1 / -1; display: flex; flex-direction: column; align-items: stretch; gap: 0.4rem; }
+.kd-controls__fields > .kd-control--check.kd-control--wide, .kd-controls__fields > .kd-control-if > .kd-control--check.kd-control--wide { flex-direction: row; align-items: center; }
+.kd-controls__fields > .kd-btn.kd-control--wide, .kd-controls__fields > .kd-control-if > .kd-btn.kd-control--wide { justify-self: stretch; }
 .kd-controls__fields .kd-control__input { width: 100%; min-width: 0; }
 .kd-controls__fields input[type=number].kd-control__input { max-width: 12rem; }
 .kd-controls__fields .kd-control__segments { justify-self: start; max-width: 100%; }
 /* The actions row (`- actions`): the panel's last row, full-bleed under a rule, its controls at the
    end — pure-admin's card footer actions — so the buttons keep their place however the knobs wrap. */
 .kd-controls__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 0.8rem 1.2rem; flex-basis: 100%; grid-column: 1 / -1; margin: 0.16rem -1.6rem 0; padding: 0.8rem 1.6rem 0; border-top: 1px solid var(--base-border-color, #cbd5e1); }
+/* A control with a `when:` sits in a fieldset that adds no box (it stays its row's / grid's item):
+   disabled → every input inside is disabled natively and the control greys out; hidden → gone. */
+.kd-control-if { display: contents; }
+.kd-control-if[hidden] { display: none; }
+.kd-control-if:disabled > * { opacity: 0.45; cursor: not-allowed; }
+.kd-control-if:disabled .kd-control__segment, .kd-control-if:disabled .kd-control__option { cursor: not-allowed; }
 .kd-out--first { margin-top: 0; }
 /* :::when — every branch is in the HTML, captioned. With scripting on, the runtime hides the ones that
    don't apply (kd-when--off, server-set for the initial values so nothing flashes); without it — or
