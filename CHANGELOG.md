@@ -6,6 +6,21 @@ everything lives under Unreleased until the first tagged version.
 
 ## [Unreleased]
 
+### Added — a condition language: `:::when{if="…"}` and dependent controls (`when:`) (2026-12-01)
+
+`and` / `or` / `not` / parentheses, `=` `!=` `<` `<=` `>` `>=`, `in (…)`, `like` (`%` `_`),
+`startswith` / `endswith` / `contains`, and `not` forms of each; keywords in any case. One parser on
+the server (`KeenDocs.Extensions.Condition`) checks names and values at render time and emits a tree;
+the runtime only evaluates it.
+
+- `:::when{if="complaint.severity = major and (complaint.channel = phone or complaint.vip)"}`. The
+  short form `{state.control=value …}` still works (ANDed equalities). `data-kd-when` is now the tree.
+- A panel control or group takes `when:` on its own panel's controls — inactive means disabled in
+  place, greyed, with an "Only when …" tooltip, or hidden with `inactive: hide`. An inactive control
+  keeps its value but reads as empty to every condition, so chains switch off together.
+- The reference page (`controls.md`) has a *Conditions* section, and its grid and state examples use
+  both. Retires the "no expression language on purpose" rule in `docs/page-state.md`.
+
 ### Changed — control-panel groups and actions are nested (2026-12-01)
 
 A group's controls are now indented under it (`- group: Data` + `controls:`), and so are the actions
