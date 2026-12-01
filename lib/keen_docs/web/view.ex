@@ -1100,6 +1100,10 @@ defmodule KeenDocs.Web.View do
     .pc-navbar__profile-btn{display:inline-flex;align-items:center;gap:.8rem;background:transparent;border:1px solid var(--pc-border-color,#cbd5e1);color:var(--pc-navbar-text,#334155);border-radius:6px;padding:.5rem 1rem;cursor:pointer;font:inherit;font-size:1.44rem}
     .pc-navbar__profile-btn:hover{background:var(--pc-primary-bg-subtle,#eef2f7)}
     .pc-navbar__profile-name{font-weight:600}
+    /* Sticky shell: .pc-layout's navbar-height top margin collapsed through <body> (body overflow goes
+       to the viewport), so the document was 100vh + 4.8rem and any window scroll slid the shell under
+       the navbar. Fixed in ../pure-css _layout-container.scss — drop this after the next re-vendor. */
+    body.pc-layout--sticky{display:flow-root}
     /* ---- content column + in-content page head ---- */
     .pc-layout__main__inner{max-width:102.4rem;margin:0 auto;padding:2.8rem 3.2rem}
     .pc-layout__main__inner--wide{max-width:134.4rem}

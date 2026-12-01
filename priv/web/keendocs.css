@@ -120,6 +120,9 @@ body {
 
 /* ---- mermaid (renders into the <pre> in place) ---- */
 pre.mermaid { border: 1px solid var(--kd-border); border-radius: 0.8rem; padding: 1.6rem; background: var(--kd-bg); text-align: center; }
+/* Mermaid appends an invisible tooltip to <body> after the 100vh shell, where it hangs below the
+   window and makes the document scroll; park it at the origin (mermaid sets top/left inline on hover). */
+.mermaidTooltip { top: 0; left: 0; }
 
 /* ---- table of contents ---- */
 .kd-toc { border: 1px solid var(--kd-border); border-radius: 0.8rem; background: var(--kd-bg); padding: 1.2rem 1.6rem; margin-bottom: 3.2rem; font-size: 1.44rem; }

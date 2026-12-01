@@ -6,6 +6,16 @@ everything lives under Unreleased until the first tagged version.
 
 ## [Unreleased]
 
+### Fixed — the shell slid under the navbar (2026-12-01)
+
+The document was 100vh + 4.8rem tall: pure-css' `.pc-layout` top margin collapsed through the
+sticky `<body>` (its `overflow` goes to the viewport, so it doesn't contain the margin). Any window
+scroll — wheel chaining past the content's end, focus — moved the whole shell up: the content's top
+(and its scrollbar arrow) went under the navbar and the footer floated above the window's bottom.
+`body.pc-layout--sticky { display: flow-root }` in the harness CSS until pure-css (fixed in its
+`_layout-container.scss`) is re-vendored. Mermaid's invisible tooltip, appended to `<body>` after the
+shell, added another 6px on pages with diagrams — now parked at the origin.
+
 ### Added — page state: `:::controls{state=…}` and `:::when` (2026-11-30)
 
 Content that depends on the reader's situation — a process whose steps and deadlines depend on the
