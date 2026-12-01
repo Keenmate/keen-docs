@@ -291,4 +291,63 @@ x
       assert tail =~ ~r/^<\/p><\/div><\/div><\/div><p>After/
     end
   end
+
+  describe "groups" do
+    @grouped """
+    :::demo
+    <x-el></x-el>
+    :::
+    :::controls{cols=2}
+    - type: checkbox
+      label: Loose
+    - group: Data
+    - type: select
+      label: Rows
+      options: [10, 100]
+    - type: text
+      label: Filter
+      wide: true
+    - group: Look
+      collapsed: true
+    - type: segmented
+      label: Density
+      options: [compact, normal]
+    :::
+    """
+
+    test "headings split the bar into groups; names and indices stay flat" do
+      html = body(@grouped)
+
+      assert html =~ ~s(class="kd-controls kd-controls--grouped" style="--kd-cols: 2")
+      assert html =~ ~r/<div class="kd-controls__group"><div class="kd-controls__fields"><label class="kd-control kd-control--check"/
+      assert html =~ ~s(<fieldset class="kd-controls__group"><legend class="kd-controls__legend">Data</legend>)
+      assert html =~ ~s(<details class="kd-controls__group"><summary class="kd-controls__legend">Look</summary>)
+      assert html =~ ~s(<label class="kd-control kd-control--wide" for=)
+      assert html =~ ~s(data-kd-control="3")
+
+      assert Enum.map(spec(html), &{&1["name"], &1["group"]}) ==
+               [{"loose", nil}, {"rows", "Data"}, {"filter", "Data"}, {"density", "Look"}]
+    end
+
+    test "no headings, no groups" do
+      refute body(":::demo\n<x-el></x-el>\n:::\n" <> @controls) =~ "kd-controls__group"
+    end
+
+    test "a group state bar draws the groups in both copies" do
+      html = body(":::controls{state=st cols=3}\n- group: A\n- type: checkbox\n  label: On\n:::\n\n:::when{st.on}\nx\n:::\n")
+      assert html |> String.split(~s(<legend class="kd-controls__legend">A</legend>)) |> length() == 3
+      assert html |> String.split(~s(style="--kd-cols: 3")) |> length() == 3
+    end
+
+    test "mistakes" do
+      bad = fn attrs, yaml -> body(":::demo\n<x-el></x-el>\n:::\n:::controls#{attrs}\n#{yaml}\n:::\n") end
+      ok = "- type: checkbox\n  label: x"
+
+      assert bad.("", "- group: A\n- group: B\n" <> ok) =~ "group `A` has no controls"
+      assert bad.("", ok <> "\n- group: A") =~ "group `A` has no controls"
+      assert bad.("", "- group: A\n  label: y\n" <> ok) =~ "move `label` to a control"
+      assert bad.("", "- group: \"\"\n" <> ok) =~ "`group` needs a title"
+      assert bad.("{cols=9}", ok) =~ "`cols=9` — a number from 1 to 6"
+    end
+  end
 end

@@ -33,7 +33,7 @@ Who uses keen-docs, and for what. Each row names where it is built (or why it is
 |---|---|---|
 | Write markdown + `:::` directives (columns, cards, callouts, code, mermaid) | ✅ | §1 |
 | Mark a block as a live demo (`:::demo`) and attach behaviour (`:::run`) | ✅ | §2 |
-| Give a demo **declared controls** (`:::controls`): buttons, selects, segmented groups, radio groups, checkboxes, inputs in one themed bar above it — bound to an attribute / property / method, or handled in `:::run` | ✅ | §2 |
+| Give a demo **declared controls** (`:::controls`): buttons, selects, segmented groups, radio groups, checkboxes, inputs in one themed bar above it — bound to an attribute / property / method, or handled in `:::run`. Big panels split into `group:` columns (collapsible, `cols=N`) | ✅ | §2 |
 | Make content depend on the reader's situation: a named page state (`:::controls{state=…}`) and `:::when{state.control=value}` branches — rendered on the server, captioned, linkable by URL | ✅ | `docs/page-state.md` |
 | Mount a compiled Svelte island when markup isn't enough (`:::app`) | ✅ | §2 |
 | Document the directive syntax itself (`:::code` showing a `:::demo` block verbatim) | ✅ | §1 raw-body directives |

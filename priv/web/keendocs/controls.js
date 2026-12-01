@@ -84,6 +84,15 @@ const shown = (c, v) =>
   : c.values && c.values.length ? c.labels[c.values.findIndex((x) => text(x) === text(v))] ?? text(v)
   : text(v);
 
+// A strip's text. A small panel lists every value; a big one (grouped, or over four controls) only
+// what differs from its declared value — twenty "Label: value" pairs is a line nobody reads.
+const summarize = (s) => {
+  const pair = (c) => `${c.label}: ${shown(c, s.values.get(c.name))}`;
+  if (s.spec.length <= 4 && !s.spec.some((c) => c.group)) return s.spec.map(pair).join(" · ");
+  const changed = s.spec.filter((c) => text(s.values.get(c.name)) !== text(c.value));
+  return changed.length ? changed.map(pair).join(" · ") : `Defaults (${s.spec.length} settings)`;
+};
+
 if (states.size) {
   // The URL overrides the declared initial values: ?complaint.channel=phone opens that situation.
   // Page states only — a local state is one example's knobs, not the reader's situation.
@@ -240,7 +249,7 @@ if (states.size) {
 
     pins.push({
       s, pin, bar, open,
-      summary: () => { button.textContent = s.spec.map((c) => `${c.label}: ${shown(c, s.values.get(c.name))}`).join(" · ") + " ▾"; },
+      summary: () => { button.textContent = summarize(s) + " ▾"; },
       away: () => bar.getBoundingClientRect().bottom <= visibleTop(),
       reading: () => content.some((el) => !el.classList.contains("kd-when--off") && visible(el)),
       content

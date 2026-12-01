@@ -99,6 +99,39 @@ A YAML list. Each control: `type`, `label`, at most one binding, plus options/va
 | `options` | for select / segmented / radio: scalars or `{ label, value }` maps; values keep their YAML types |
 | `value` | the initial value; default = first option, `false` (checkbox), `0` (number), `""` |
 | `variant: primary` | a button's accent style (others are secondary) |
+| `wide: true` | the control takes a full row (in a group: label above the input) |
+
+### Big panels: groups
+
+A heading item — `- group: Title`, optionally `collapsed: true` — starts a group; every control
+below it belongs to it, up to the next heading. Controls above the first heading form a group
+without a title. The list stays flat on purpose: one level of indentation is hard to get wrong,
+nested `controls:` lists are not.
+
+```
+:::controls{cols=3}
+- group: Data
+- type: select
+  label: Rows
+  options: [10, 1000, 100000]
+- group: Appearance
+  collapsed: true
+- type: segmented
+  label: Density
+  options: [compact, normal, comfy]
+:::
+```
+
+- A group is a `<fieldset>` with a `<legend>`, or (`collapsed`) a closed `<details>`. Groups sit side
+  by side as grid columns — as many as fit at 26rem, capped by `cols=N` (1–6, the `--kd-cols`
+  custom property) — and stack on a narrow screen.
+- Inside a group the controls share one label/input grid (`subgrid`), so the inputs line up; a
+  checkbox or a button sits in the input column.
+- Layout only: names, the `data-kd-control` indices and `control()` / `:::when` don't see groups.
+  The spec carries each control's group title, for the strip summary (`docs/page-state.md`).
+- Errors: a heading with no controls under it, a heading with any key but `group` / `collapsed`,
+  `cols` outside 1–6.
+- No headings → the one-row bar, unchanged.
 
 Behaviour:
 

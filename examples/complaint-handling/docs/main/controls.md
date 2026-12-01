@@ -406,3 +406,253 @@ control('ping', () => out('clicked at ' + new Date().toLocaleTimeString()));
 - **Toggle** — `call: firstElementChild.click`: clicks the `<summary>`, a dotted method path.
 - **Log a click** — a button with no binding: `control('ping', fn)` runs on each click; `out()`
   prints into the demo.
+
+## A big panel: groups
+
+A grid-sized demo has twenty knobs, and one wrapping row of twenty is a wall. A heading item
+`- group: Title` starts a group — every control below it belongs to it, up to the next heading:
+
+````markdown
+:::controls{cols=3}
+- group: Data
+- type: select
+  label: Rows
+  …
+- group: Appearance
+  collapsed: true          ← a closed <details>; for the knobs most readers never touch
+- type: segmented
+  label: Density
+  …
+- type: text
+  label: Filter
+  wide: true               ← the group's full width, label above the input
+:::
+````
+
+- The groups sit side by side as columns — as many as fit, at most `cols` — and stack on a
+  narrow screen. Inside a group the labels line up in one column and the inputs in another.
+- Without any `group:` heading the panel stays one row, as everywhere above.
+- Groups are layout only: a control's `name` doesn't change, and neither does how `:::run` or
+  `:::when` reach it.
+
+:::demo
+<table class="grid-demo">
+  <thead><tr><th>#</th><th>Customer</th><th>Channel</th><th>Severity</th><th>Status</th></tr></thead>
+  <tbody>
+    <tr><td>1041</td><td>Alena Nováková</td><td>E-mail</td><td>Minor</td><td>Open</td></tr>
+    <tr><td>1042</td><td>Petr Svoboda</td><td>Phone</td><td>Major</td><td>Waiting</td></tr>
+    <tr><td>1043</td><td>Jana Dvořáková</td><td>In person</td><td>Minor</td><td>Closed</td></tr>
+    <tr><td>1044</td><td>Tomáš Černý</td><td>E-mail</td><td>Critical</td><td>Open</td></tr>
+    <tr><td>1045</td><td>Lucie Procházková</td><td>Phone</td><td>Major</td><td>Open</td></tr>
+    <tr><td>1046</td><td>Martin Kučera</td><td>E-mail</td><td>Minor</td><td>Waiting</td></tr>
+    <tr><td>1047</td><td>Eva Veselá</td><td>In person</td><td>Major</td><td>Closed</td></tr>
+    <tr><td>1048</td><td>Jakub Horák</td><td>Phone</td><td>Critical</td><td>Open</td></tr>
+  </tbody>
+</table>
+:::
+
+:::controls{cols=3}
+- group: Data
+- type: select
+  label: Rows
+  name: rows
+  options: [{ label: "3", value: 3 }, { label: "5", value: 5 }, { label: All, value: 8 }]
+  value: 8
+- type: text
+  label: Filter
+  name: filter
+  wide: true
+- type: select
+  label: Sort by
+  name: sort
+  options: [{ label: Number, value: 0 }, { label: Customer, value: 1 }, { label: Severity, value: 3 }]
+- type: segmented
+  label: Direction
+  name: dir
+  options: [{ label: "↑", value: asc }, { label: "↓", value: desc }]
+- group: Selection
+- type: segmented
+  label: Mode
+  name: mode
+  options: [none, single, multi]
+  value: single
+- type: checkbox
+  label: Highlight on hover
+  name: hover
+  value: true
+- type: number
+  label: Preselect #
+  name: pre
+  value: 1042
+- type: button
+  label: Clear selection
+  name: clear
+- type: button
+  label: Log selection
+  name: log
+  variant: primary
+- group: Columns
+- type: checkbox
+  label: Channel
+  name: col-channel
+  value: true
+- type: checkbox
+  label: Severity
+  name: col-severity
+  value: true
+- type: checkbox
+  label: Status
+  name: col-status
+  value: true
+- group: Appearance
+  collapsed: true
+- type: segmented
+  label: Density
+  name: density
+  options: [compact, normal, comfy]
+  value: normal
+- type: checkbox
+  label: Striped
+  name: striped
+- type: radio
+  label: Borders
+  name: borders
+  options: [none, rows, all]
+  value: rows
+- type: number
+  label: Text size
+  name: size
+  value: 14
+:::
+
+:::run
+const table = el;
+const body = table.tBodies[0];
+const rows = [...body.rows];
+const opts = { rows: 8, filter: '', sort: 0, dir: 'asc', mode: 'single', pre: 1042 };
+const selected = new Set();
+const sevRank = { Minor: 0, Major: 1, Critical: 2 };
+const key = (tr, col) => col === 3 ? sevRank[tr.cells[3].textContent] : col === 0 ? Number(tr.cells[0].textContent) : tr.cells[col].textContent;
+const draw = () => {
+  const q = opts.filter.toLowerCase();
+  const list = rows.filter((tr) => !q || tr.textContent.toLowerCase().includes(q))
+    .sort((a, b) => { const x = key(a, opts.sort), y = key(b, opts.sort); return (x > y ? 1 : x < y ? -1 : 0) * (opts.dir === 'asc' ? 1 : -1); })
+    .slice(0, opts.rows);
+  body.replaceChildren(...list);
+  for (const tr of rows) tr.classList.toggle('is-selected', selected.has(tr.cells[0].textContent));
+};
+const select = (id) => {
+  if (opts.mode === 'none') return;
+  if (opts.mode === 'single') { const had = selected.has(id); selected.clear(); if (!had) selected.add(id); }
+  else selected.has(id) ? selected.delete(id) : selected.add(id);
+  draw();
+};
+body.addEventListener('click', (e) => { const tr = e.target.closest('tr'); if (tr) select(tr.cells[0].textContent); });
+const col = (i) => (on) => table.querySelectorAll(`tr > :nth-child(${i})`).forEach((c) => { c.hidden = !on; });
+control('rows', (v) => { opts.rows = v; draw(); });
+control('filter', (v) => { opts.filter = v; draw(); });
+control('sort', (v) => { opts.sort = v; draw(); });
+control('dir', (v) => { opts.dir = v; draw(); });
+control('mode', (v) => { opts.mode = v; if (v === 'none') selected.clear(); draw(); });
+control('hover', (on) => table.classList.toggle('grid-demo--hover', on));
+control('pre', (n) => { selected.clear(); if (opts.mode !== 'none' && n) selected.add(String(n)); draw(); });
+control('clear', () => { selected.clear(); draw(); });
+control('log', () => out(selected.size ? 'selected: ' + [...selected].join(', ') : 'nothing selected'));
+control('col-channel', col(3));
+control('col-severity', col(4));
+control('col-status', col(5));
+control('density', (d) => { table.dataset.density = d; });
+control('striped', (on) => table.classList.toggle('grid-demo--striped', on));
+control('borders', (b) => { table.dataset.borders = b; });
+control('size', (n) => { table.style.fontSize = n + 'px'; });
+const css = document.createElement('style');
+css.textContent = `
+  .grid-demo { width: 100%; border-collapse: collapse; }
+  .grid-demo th { text-align: left; }
+  .grid-demo td, .grid-demo th { padding: 6px 10px; }
+  .grid-demo[data-density=compact] td, .grid-demo[data-density=compact] th { padding: 2px 8px; }
+  .grid-demo[data-density=comfy] td, .grid-demo[data-density=comfy] th { padding: 12px 14px; }
+  .grid-demo[data-borders=rows] tr { border-bottom: 1px solid #94a3b855; }
+  .grid-demo[data-borders=all] td, .grid-demo[data-borders=all] th { border: 1px solid #94a3b855; }
+  .grid-demo--striped tbody tr:nth-child(even) { background: #94a3b81a; }
+  .grid-demo--hover tbody tr:hover { background: #2563eb1a; cursor: pointer; }
+  .grid-demo tr.is-selected { background: #2563eb33; }`;
+document.head.append(css);
+:::
+
+The same groups work on a page-state panel. Its strip then shows only what you changed — scroll
+past this panel after changing something:
+
+:::controls{state=big cols=2}
+- group: The complaint
+- type: segmented
+  label: Channel
+  name: channel
+  options: [{ label: E-mail, value: email }, { label: Phone, value: phone }]
+- type: select
+  label: Severity
+  name: severity
+  options: [{ label: Minor, value: minor }, { label: Major, value: major }]
+- type: checkbox
+  label: VIP customer
+  name: vip
+- group: The handling
+- type: radio
+  label: Owner
+  name: owner
+  options: [{ label: Agent, value: agent }, { label: Team lead, value: lead }]
+- type: number
+  label: Reminders sent
+  name: reminders
+  value: 0
+- type: checkbox
+  label: Customer confirmed
+  name: confirmed
+:::
+
+:::when{big.channel=email}
+**E-mail** — answered within 24 hours.
+:::
+
+:::when{big.channel=phone}
+**Phone** — the ticket is created during the call.
+:::
+
+:::when{big.severity=major}
+**Major** — the team lead is notified the same day.
+:::
+
+:::when{big.owner=lead}
+**Team lead** owns it — the agent stays in copy.
+:::
+
+:::when{big.confirmed}
+**Confirmed** — close the ticket.
+:::
+
+:::when{big.confirmed=false}
+**Not confirmed yet** — wait for the customer, or send a reminder.
+:::
+
+## Choosing a layout
+
+**One row** — no `group:` headings — is right for up to four or five controls. The reader takes in
+the whole panel at a glance, and in a page-state panel the strip lists every value.
+
+**Groups** start paying off around eight controls, or as soon as some of them belong together:
+everything about the data, everything about selection, everything about looks. Name a group after
+what its controls change, not after their type — "Selection", not "Checkboxes".
+
+**`collapsed: true`** is for the knobs most readers never touch. The group's title stays visible,
+so whoever needs it knows where to look, and the panel's first look stays short.
+
+**`cols`** is rarely needed. Without it the groups fill the width at about 26rem each; set it when
+a panel has groups of very different heights and you want them in a fixed order, two by two.
+
+**`wide: true`** is for a text field that takes a sentence (a filter, a template), or for a
+segmented control with many options — anything that would be cramped next to its label.
+
+In a page-state panel's strip, a grouped panel (or any panel with more than four controls) lists
+only the values that differ from their declared `value` — "Severity: Major · Owner: Team lead" —
+and says "Defaults" when nothing has changed. The whole panel is one click away in the strip's
+popover, drawn with the same groups.

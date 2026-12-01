@@ -134,6 +134,12 @@ navbar: "Channel: Phone · Severity: Major · VIP customer: yes ▾". Clicking i
 controls as a popover (`pureCss.menus.open` — Esc / outside click close it, per the
 frontend-runtime rule).
 
+The strip's text lists every value for a small panel. A **big** one — grouped, or more than four
+controls — lists only the values that differ from their declared `value` ("Severity: Major · Owner:
+Team lead"), or "Defaults (N settings)" when nothing has changed: twenty pairs is a line nobody
+reads. The popover draws the panel with its groups, widened to `min(92vw, 100rem)` so the columns
+have room.
+
 - **Page state**: shown while its bar is scrolled away above **and** a `:::when` reading it is on
   screen. Several page states stack.
 - **Local states take turns**: the strip shows the last local bar scrolled past — also in the prose

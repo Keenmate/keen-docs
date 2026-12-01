@@ -30,6 +30,11 @@ defmodule KeenDocs.Extensions.ControlsBar do
   * `name` — defaults to the label, slugified. `value` — the initial value (default: the first
     option, `false`, `0`, `""`). `variant: primary` — a button's accent style.
 
+  **Groups**, for a big panel: a heading item `- group: Paging` (optionally `collapsed: true`)
+  starts a group; every control below it belongs to it, up to the next heading. Groups sit side by
+  side as columns (`:::controls{cols=N}` caps how many), each control a label/input row inside its
+  group; `wide: true` gives a control the group's full width. Without headings the bar is one row.
+
   A **page-state** bar (`:::controls{state=…}`) has no element to drive: no bindings and no
   buttons — its values are read by `:::when` blocks.
 
@@ -51,15 +56,33 @@ defmodule KeenDocs.Extensions.ControlsBar do
       {:ok, list} when is_list(list) and list != [] ->
         list
         |> Enum.with_index()
-        |> Enum.reduce_while({:ok, []}, fn {item, i}, {:ok, acc} ->
-          case control(item, kind) do
-            {:ok, c} -> {:cont, {:ok, [c | acc]}}
-            {:error, msg} -> {:halt, {:error, "control #{i + 1}: #{msg}"}}
+        |> Enum.reduce_while({:ok, [], nil}, fn {item, i}, {:ok, acc, group} ->
+          case heading(item, length(acc)) do
+            {:ok, next} ->
+              if empty?(acc, group),
+                do: {:halt, {:error, "group `#{group["title"]}` has no controls"}},
+                else: {:cont, {:ok, acc, next}}
+
+            {:error, msg} ->
+              {:halt, {:error, "item #{i + 1}: #{msg}"}}
+
+            :control ->
+              case control(item, kind) do
+                {:ok, c} -> {:cont, {:ok, [Map.put(c, "group", group) | acc], group}}
+                {:error, msg} -> {:halt, {:error, "control #{i + 1}: #{msg}"}}
+              end
           end
         end)
         |> case do
-          {:ok, acc} -> unique_names(Enum.reverse(acc))
-          error -> error
+          {:ok, acc, group} ->
+            cond do
+              empty?(acc, group) -> {:error, "group `#{group["title"]}` has no controls"}
+              acc == [] -> {:error, "the body must be a YAML list of controls"}
+              true -> unique_names(Enum.reverse(acc))
+            end
+
+          error ->
+            error
         end
 
       {:ok, _} ->
@@ -70,6 +93,41 @@ defmodule KeenDocs.Extensions.ControlsBar do
 
       {:error, _} ->
         {:error, "invalid YAML"}
+    end
+  end
+
+  # `- group: Paging` starts a group: every control below it belongs to it, up to the next heading.
+  # `at` (the controls so far) tells two groups with the same title apart.
+  defp heading(%{"group" => title} = item, at) when not is_map_key(item, "type") do
+    extra = Map.keys(item) -- ~w(group collapsed)
+
+    cond do
+      not is_binary(title) or title == "" -> {:error, "`group` needs a title"}
+      extra != [] -> {:error, "a group heading takes only `group` and `collapsed` — move `#{hd(extra)}` to a control"}
+      item["collapsed"] not in [nil, true, false] -> {:error, "`collapsed` is true or false"}
+      true -> {:ok, %{"title" => title, "collapsed" => item["collapsed"] == true, "at" => at}}
+    end
+  end
+
+  defp heading(_item, _at), do: :control
+
+  defp empty?(_acc, nil), do: false
+  defp empty?(acc, group), do: not match?([%{"group" => ^group} | _], acc)
+
+  @doc """
+  A bar's layout from its directive attributes: `cols=N` (1–6) caps how many groups sit side by
+  side; without it the groups fill the width.
+  """
+  def layout(attrs) do
+    case attrs["cols"] do
+      nil ->
+        {:ok, []}
+
+      v ->
+        case Integer.parse(to_string(v)) do
+          {n, ""} when n in 1..6 -> {:ok, [cols: n]}
+          _ -> {:error, "`cols=#{v}` — a number from 1 to 6"}
+        end
     end
   end
 
@@ -121,7 +179,8 @@ defmodule KeenDocs.Extensions.ControlsBar do
       "args" => List.wrap(item["args"]),
       "options" => opts,
       "value" => value,
-      "variant" => item["variant"]
+      "variant" => item["variant"],
+      "wide" => item["wide"] == true
     }
   end
 
@@ -177,17 +236,39 @@ defmodule KeenDocs.Extensions.ControlsBar do
         |> Map.take(~w(type label name attribute property call args value))
         |> Map.put("values", Enum.map(c["options"], & &1["value"]))
         |> Map.put("labels", Enum.map(c["options"], & &1["label"]))
+        |> Map.put("group", c["group"] && c["group"]["title"])
         |> Map.reject(fn {_, v} -> v == nil end)
       end)
 
-    class = Enum.join(["kd-controls" | List.wrap(opts[:class])], " ")
+    grouped? = Enum.any?(controls, & &1["group"])
+    class = Enum.join(["kd-controls" | List.wrap(opts[:class])] ++ if(grouped?, do: ["kd-controls--grouped"], else: []), " ")
     extra = Enum.map(opts[:attrs] || [], fn {k, v} -> ~s( #{k}="#{HTML.esc(v)}") end)
+    style = if opts[:cols], do: ~s( style="--kd-cols: #{opts[:cols]}"), else: ""
+    html = controls |> Enum.with_index() |> Enum.map(fn {c, i} -> {c, control_html(c, "#{uid}-c#{i}", i)} end)
 
-    [
-      ~s(<div class="#{class}"#{extra} data-kd-controls="#{HTML.esc(Jason.encode!(spec))}">),
-      controls |> Enum.with_index() |> Enum.map(fn {c, i} -> control_html(c, "#{uid}-c#{i}", i) end),
-      "</div>"
-    ]
+    body =
+      if grouped?,
+        do: html |> Enum.chunk_by(fn {c, _} -> c["group"] end) |> Enum.map(&group_html/1),
+        else: Enum.map(html, &elem(&1, 1))
+
+    [~s(<div class="#{class}"#{extra}#{style} data-kd-controls="#{HTML.esc(Jason.encode!(spec))}">), body, "</div>"]
+  end
+
+  # A group: a fieldset with its title as the legend, or — `collapsed: true` — a closed <details>.
+  # The controls above the first heading form a group without a title.
+  defp group_html([{%{"group" => g}, _} | _] = items) do
+    fields = [~s(<div class="kd-controls__fields">), Enum.map(items, &elem(&1, 1)), "</div>"]
+
+    cond do
+      g == nil ->
+        [~s(<div class="kd-controls__group">), fields, "</div>"]
+
+      g["collapsed"] ->
+        [~s(<details class="kd-controls__group"><summary class="kd-controls__legend">#{HTML.esc(g["title"])}</summary>), fields, "</details>"]
+
+      true ->
+        [~s(<fieldset class="kd-controls__group"><legend class="kd-controls__legend">#{HTML.esc(g["title"])}</legend>), fields, "</fieldset>"]
+    end
   end
 
   @doc "A bar (or a `:::when`) that didn't check out: the author sees why, the reader a plain notice."
@@ -196,7 +277,7 @@ defmodule KeenDocs.Extensions.ControlsBar do
 
   defp control_html(%{"type" => "button"} = c, _uid, i) do
     variant = if c["variant"] == "primary", do: "kd-btn--primary", else: "kd-btn--secondary"
-    ~s(<button type="button" class="kd-btn kd-btn--sm #{variant}" data-kd-control="#{i}">#{HTML.esc(c["label"])}</button>)
+    ~s(<button type="button" class="kd-btn kd-btn--sm #{variant}#{wide(c)}" data-kd-control="#{i}">#{HTML.esc(c["label"])}</button>)
   end
 
   defp control_html(%{"type" => "select"} = c, uid, i) do
@@ -219,7 +300,7 @@ defmodule KeenDocs.Extensions.ControlsBar do
   defp control_html(%{"type" => "checkbox"} = c, uid, i) do
     checked = if c["value"] in [true, "true"], do: " checked", else: ""
 
-    ~s(<label class="kd-control kd-control--check" for="#{uid}"><input type="checkbox" id="#{uid}"#{checked} data-kd-control="#{i}"><span class="kd-control__label">#{HTML.esc(c["label"])}</span></label>)
+    ~s(<label class="kd-control kd-control--check#{wide(c)}" for="#{uid}"><input type="checkbox" id="#{uid}"#{checked} data-kd-control="#{i}"><span class="kd-control__label">#{HTML.esc(c["label"])}</span></label>)
   end
 
   defp control_html(%{"type" => type} = c, uid, i) when type in ~w(text number) do
@@ -237,7 +318,7 @@ defmodule KeenDocs.Extensions.ControlsBar do
       end)
 
     [
-      ~s(<div class="kd-control" role="radiogroup" aria-labelledby="#{uid}">),
+      ~s(<div class="kd-control#{wide(c)}" role="radiogroup" aria-labelledby="#{uid}">),
       ~s(<span class="kd-control__label" id="#{uid}">#{HTML.esc(c["label"])}</span>),
       ~s(<span class="kd-control__#{group}">),
       items,
@@ -245,8 +326,10 @@ defmodule KeenDocs.Extensions.ControlsBar do
     ]
   end
 
+  defp wide(c), do: if(c["wide"], do: " kd-control--wide", else: "")
+
   defp field(c, uid, input),
-    do: [~s(<label class="kd-control" for="#{uid}"><span class="kd-control__label">#{HTML.esc(c["label"])}</span>), input, "</label>"]
+    do: [~s(<label class="kd-control#{wide(c)}" for="#{uid}"><span class="kd-control__label">#{HTML.esc(c["label"])}</span>), input, "</label>"]
 
   # ── runtime ────────────────────────────────────────────────────────────────
 

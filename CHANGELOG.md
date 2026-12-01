@@ -6,6 +6,15 @@ everything lives under Unreleased until the first tagged version.
 
 ## [Unreleased]
 
+### Added — groups in a control panel (2026-12-01)
+
+For big panels (a grid's twenty knobs): a heading item `- group: Title` (optionally `collapsed: true`)
+starts a group; the controls below it belong to it. Groups are columns — as many as fit, capped by
+`:::controls{cols=N}` — with labels and inputs aligned inside each; `wide: true` gives a control a
+full row. Works on demo and page-state panels; panels without headings are unchanged. A big
+page-state panel's strip lists only the values changed from their defaults. The reference page
+(`examples/complaint-handling/docs/main/controls.md`) has a grid-sized demo and a grouped state panel.
+
 ### Changed — `segmented` and `radio` are two control types (2026-12-01)
 
 What was `type: radio` drew a row of joined buttons; it is now **`type: segmented`**. **`type: radio`**

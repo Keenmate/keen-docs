@@ -43,8 +43,8 @@ defmodule KeenDocs.Extensions.Controls do
   def document(meta, tree, ctx) do
     {demos, paired} = pair(tree)
     bars = state_bars(tree, default_scope(meta))
-    states = for {:ok, name, controls, _scope} <- bars, into: %{}, do: {name, controls}
-    locals = for {:ok, name, _controls, "local"} <- bars, do: name
+    states = for {:ok, name, controls, _scope, _layout} <- bars, into: %{}, do: {name, controls}
+    locals = for {:ok, name, _controls, "local", _layout} <- bars, do: name
     {bar_marks, when_marks} = frames(tree, locals)
 
     Context.put_private(ctx, __MODULE__, %{
@@ -64,7 +64,7 @@ defmodule KeenDocs.Extensions.Controls do
     {mark, ctx} = pop(ctx, :bar_marks)
 
     case pop(ctx, :bars) do
-      {{:ok, name, controls, scope}, ctx} -> {framed(mark, state_bar(name, controls, scope)), runtime(ctx)}
+      {{:ok, name, controls, scope, layout}, ctx} -> {framed(mark, state_bar(name, controls, scope, layout)), runtime(ctx)}
       {{:error, message}, ctx} -> {framed(mark, Bar.error(message)), ctx}
     end
   end
@@ -115,9 +115,10 @@ defmodule KeenDocs.Extensions.Controls do
       {nil, ctx} ->
         {"", ctx}
 
-      {body, ctx} ->
-        case Bar.parse(body, :demo) do
-          {:ok, controls} -> {Bar.render(controls, id), runtime(ctx)}
+      {{attrs, body}, ctx} ->
+        with {:ok, layout} <- Bar.layout(attrs), {:ok, controls} <- Bar.parse(body, :demo) do
+          {Bar.render(controls, id, layout), runtime(ctx)}
+        else
           {:error, message} -> {Bar.error(message), ctx}
         end
     end
@@ -126,16 +127,16 @@ defmodule KeenDocs.Extensions.Controls do
   # The bar where it is written, then its pin: a strip holding a summary button (filled by the
   # runtime) and a second copy of the controls in a popover — both copies are views of one state,
   # kept in sync by the runtime, which also moves the strip to the top of the content's scroll box.
-  defp state_bar(name, controls, scope) do
+  defp state_bar(name, controls, scope, layout) do
     uid = "kd-state-#{name}"
     data = [{"data-kd-state", name}, {"data-kd-scope", scope}]
 
     [
-      Bar.render(controls, uid, class: "kd-controls--state", attrs: [{"id", uid} | data]),
+      Bar.render(controls, uid, [class: "kd-controls--state", attrs: [{"id", uid} | data]] ++ layout),
       ~s(<div class="kd-state-pin" data-kd-pin="#{HTML.esc(name)}" data-kd-scope="#{scope}" hidden>),
       ~s(<button type="button" class="kd-state-pin__summary" aria-expanded="false" aria-controls="#{uid}-pin"></button>),
       ~s(<div class="kd-state-pin__panel" id="#{uid}-pin">),
-      Bar.render(controls, "#{uid}-pin", class: "kd-controls--state", attrs: data),
+      Bar.render(controls, "#{uid}-pin", [class: "kd-controls--state", attrs: data] ++ layout),
       "</div></div>"
     ]
   end
@@ -218,7 +219,7 @@ defmodule KeenDocs.Extensions.Controls do
     end
   end
 
-  # Every state bar in render order: `{:ok, name, controls, scope}` or `{:error, message}`. A name
+  # Every state bar in render order: `{:ok, name, controls, scope, layout}` or `{:error, message}`. A name
   # declared twice is an error on the second bar (the first one stays the state).
   defp state_bars(tree, default) do
     tree
@@ -233,8 +234,9 @@ defmodule KeenDocs.Extensions.Controls do
 
         true ->
           with {:ok, scope} <- scope(attrs, default),
+               {:ok, layout} <- Bar.layout(attrs),
                {:ok, controls} <- Bar.parse(body, :state) do
-            {{:ok, name, controls, scope}, MapSet.put(seen, name)}
+            {{:ok, name, controls, scope, layout}, MapSet.put(seen, name)}
           else
             {:error, message} -> {{:error, message}, seen}
           end
@@ -329,7 +331,7 @@ defmodule KeenDocs.Extensions.Controls do
     |> Enum.reduce({[], []}, fn
       {{:directive, "demo", _, _}, i}, {demos, paired} ->
         companions = nodes |> Enum.drop(i + 1) |> Enum.take_while(&companion?/1)
-        body = Enum.find_value(companions, fn {:directive, "controls", _, ch} -> raw_text(ch); _ -> nil end)
+        body = Enum.find_value(companions, fn {:directive, "controls", a, ch} -> {a, raw_text(ch)}; _ -> nil end)
         {demos ++ [body], paired}
 
       {{:directive, "controls", attrs, _}, i}, {demos, paired} when not is_map_key(attrs, "state") ->
