@@ -30,14 +30,21 @@ defmodule KeenDocs.Extensions.ControlsBar do
   * `name` — defaults to the label, slugified. `value` — the initial value (default: the first
     option, `false`, `0`, `""`). `variant: primary` — a button's accent style.
 
-  **Groups**, for a big panel: a heading item `- group: Paging` (optionally `collapsed: true`)
-  starts a group; every control below it belongs to it, up to the next heading. Groups sit side by
-  side as columns (`:::controls{cols=N}` caps how many), each control a label/input row inside its
-  group; `wide: true` gives a control the group's full width. Without headings the bar is one row.
+  **Groups**, for a big panel — each holds its controls indented under `controls:`:
 
-  **Actions** — `- actions` (a bare item) starts the actions row: the panel's last section, drawn
-  as a fixed row at its bottom with its controls at the end, so Refresh / Run buttons don't move
-  when the knobs above wrap.
+      - group: Paging
+        collapsed: true                  # optional: a closed <details>
+        controls:
+          - type: checkbox
+            label: Paging
+
+  Groups sit side by side as columns (`:::controls{cols=N}` caps how many), each control a
+  label/input row inside its group; `wide: true` gives a control the group's full width. A panel
+  either has groups or loose controls, not both; without groups the bar is one row.
+
+  **Actions** — `- actions:` with its controls indented under it, last in the list: a fixed row at
+  the panel's bottom, its controls at the end, so Refresh / Run buttons don't move when the knobs
+  above wrap. Works with groups and without.
 
   A **page-state** bar (`:::controls{state=…}`) has no element to drive: no bindings and no
   buttons — its values are read by `:::when` blocks.
@@ -58,38 +65,9 @@ defmodule KeenDocs.Extensions.ControlsBar do
   def parse(body, kind \\ :demo) do
     case YamlElixir.read_from_string(body) do
       {:ok, list} when is_list(list) and list != [] ->
-        list
-        |> Enum.with_index()
-        |> Enum.reduce_while({:ok, [], nil}, fn {item, i}, {:ok, acc, group} ->
-          case heading(item, length(acc)) do
-            {:ok, next} ->
-              cond do
-                group && group["actions"] && next["actions"] -> {:halt, {:error, "one `- actions` row per panel"}}
-                group && group["actions"] -> {:halt, {:error, "the actions row comes last — move #{what(next)} above `- actions`"}}
-                empty?(acc, group) -> {:halt, {:error, "#{what(group)} has no controls"}}
-                true -> {:cont, {:ok, acc, next}}
-              end
-
-            {:error, msg} ->
-              {:halt, {:error, "item #{i + 1}: #{msg}"}}
-
-            :control ->
-              case control(item, kind) do
-                {:ok, c} -> {:cont, {:ok, [Map.put(c, "group", group) | acc], group}}
-                {:error, msg} -> {:halt, {:error, "control #{i + 1}: #{msg}"}}
-              end
-          end
-        end)
-        |> case do
-          {:ok, acc, group} ->
-            cond do
-              empty?(acc, group) -> {:error, "#{what(group)} has no controls"}
-              acc == [] -> {:error, "the body must be a YAML list of controls"}
-              true -> unique_names(Enum.reverse(acc))
-            end
-
-          error ->
-            error
+        with {:ok, sections} <- sections(list),
+             {:ok, controls} <- flatten(sections, kind) do
+          unique_names(controls)
         end
 
       {:ok, _} ->
@@ -103,30 +81,86 @@ defmodule KeenDocs.Extensions.ControlsBar do
     end
   end
 
-  # `- group: Paging` starts a group: every control below it belongs to it, up to the next heading.
-  # `at` (the controls so far) tells two groups with the same title apart.
-  defp heading(%{"group" => title} = item, at) when not is_map_key(item, "type") do
-    extra = Map.keys(item) -- ~w(group collapsed)
+  # The top-level items: loose controls, `group:` sections (their controls indented under
+  # `controls:`), and one `actions:` section, last. Groups and loose controls don't mix — a control
+  # outside every group would have no column to go to.
+  defp sections(list) do
+    with {:ok, sections} <- list |> Enum.with_index(1) |> map_ok(&section/1) do
+      kinds = Enum.map(sections, &elem(&1, 0))
+      last = List.last(kinds)
 
-    cond do
-      not is_binary(title) or title == "" -> {:error, "`group` needs a title"}
-      extra != [] -> {:error, "a group heading takes only `group` and `collapsed` — move `#{hd(extra)}` to a control"}
-      item["collapsed"] not in [nil, true, false] -> {:error, "`collapsed` is true or false"}
-      true -> {:ok, %{"title" => title, "collapsed" => item["collapsed"] == true, "at" => at}}
+      cond do
+        Enum.count(kinds, &(&1 == :actions)) > 1 -> {:error, "one `actions:` row per panel"}
+        :actions in kinds and last != :actions -> {:error, "`actions:` comes last — after every group and control"}
+        :group in kinds and :control in kinds -> {:error, "control #{loose(sections)}: outside every group — put it in a group's `controls:`, or use no groups"}
+        true -> {:ok, sections}
+      end
     end
   end
 
-  # `- actions` starts the actions row: the panel's last section, a fixed row at its bottom.
-  defp heading(item, at) when item == "actions" or item == %{"actions" => nil},
-    do: {:ok, %{"actions" => true, "at" => at}}
+  defp loose(sections), do: Enum.find_value(sections, fn {:control, _, i} -> i; _ -> nil end)
 
-  defp heading(_item, _at), do: :control
+  defp section({%{"group" => title} = item, i}) when not is_map_key(item, "type") do
+    extra = Map.keys(item) -- ~w(group collapsed controls)
 
-  defp what(%{"actions" => true}), do: "the actions row"
-  defp what(%{"title" => title}), do: "group `#{title}`"
+    cond do
+      not is_binary(title) or title == "" -> {:error, "item #{i}: `group` needs a title"}
+      extra != [] -> {:error, "group `#{title}`: a group takes `group`, `collapsed` and `controls` — `#{hd(extra)}` belongs to a control"}
+      item["collapsed"] not in [nil, true, false] -> {:error, "group `#{title}`: `collapsed` is true or false"}
+      not list?(item["controls"]) -> {:error, "group `#{title}` needs `controls:` — a list of controls, indented under it"}
+      true -> {:ok, {:group, %{"title" => title, "collapsed" => item["collapsed"] == true, "at" => i}, item["controls"]}}
+    end
+  end
 
-  defp empty?(_acc, nil), do: false
-  defp empty?(acc, group), do: not match?([%{"group" => ^group} | _], acc)
+  defp section({%{"actions" => items} = item, i}) when not is_map_key(item, "type") do
+    cond do
+      map_size(item) > 1 -> {:error, "item #{i}: `actions:` takes only its list of controls, indented under it"}
+      not list?(items) -> {:error, "`actions:` needs a list of controls, indented under it"}
+      true -> {:ok, {:actions, %{"actions" => true, "at" => i}, items}}
+    end
+  end
+
+  defp section({item, i}), do: {:ok, {:control, item, i}}
+
+  defp list?(v), do: is_list(v) and v != []
+
+  # Every control in order, each carrying its section (`nil` for a loose one) — the layout reads it.
+  defp flatten(sections, kind) do
+    sections
+    |> map_ok(fn
+      {:control, item, i} ->
+        with {:error, msg} <- control(item, kind), do: {:error, "control #{i}: #{msg}"}
+
+      {_, section, items} ->
+        where = if section["actions"], do: "actions", else: "group `#{section["title"]}`"
+
+        items
+        |> Enum.with_index(1)
+        |> map_ok(fn {item, j} ->
+          case control(item, kind) do
+            {:ok, c} -> {:ok, Map.put(c, "group", section)}
+            {:error, msg} -> {:error, "#{where}, control #{j}: #{msg}"}
+          end
+        end)
+    end)
+    |> case do
+      {:ok, nested} -> {:ok, nested |> Enum.map(&(if is_list(&1), do: &1, else: [&1])) |> Enum.concat() |> Enum.map(&Map.put_new(&1, "group", nil))}
+      error -> error
+    end
+  end
+
+  defp map_ok(list, fun) do
+    Enum.reduce_while(list, {:ok, []}, fn x, {:ok, acc} ->
+      case fun.(x) do
+        {:ok, v} -> {:cont, {:ok, [v | acc]}}
+        error -> {:halt, error}
+      end
+    end)
+    |> case do
+      {:ok, acc} -> {:ok, Enum.reverse(acc)}
+      error -> error
+    end
+  end
 
   @doc """
   A bar's layout from its directive attributes: `cols=N` (1–6) caps how many groups sit side by

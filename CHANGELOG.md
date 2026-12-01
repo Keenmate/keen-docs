@@ -6,17 +6,24 @@ everything lives under Unreleased until the first tagged version.
 
 ## [Unreleased]
 
+### Changed — control-panel groups and actions are nested (2026-12-01)
+
+A group's controls are now indented under it (`- group: Data` + `controls:`), and so are the actions
+(`- actions:`), instead of following a flat heading item — what belongs where is visible in the
+source. A panel has either groups or loose controls; errors name the section ("group `Data`,
+control 2: …"). The flat form, a few hours old, is gone (only the reference page used it).
+
 ### Added — the actions row in a control panel (2026-12-01)
 
-`- actions` (a bare item, last in a `:::controls` list) puts the controls below it into a fixed row at
+`- actions:` (last in a `:::controls` list) puts the controls indented under it into a fixed row at
 the bottom of the panel, aligned to the end — modelled on pure-admin's card footer actions — so
 Refresh / Run / Clear buttons stay in one place instead of moving with the wrapping fields. Flat and
 grouped panels alike; the reference page's two demos use it.
 
 ### Added — groups in a control panel (2026-12-01)
 
-For big panels (a grid's twenty knobs): a heading item `- group: Title` (optionally `collapsed: true`)
-starts a group; the controls below it belong to it. Groups are columns — as many as fit, capped by
+For big panels (a grid's twenty knobs): `- group: Title` (optionally `collapsed: true`) with its
+controls under `controls:`. Groups are columns — as many as fit, capped by
 `:::controls{cols=N}` — with labels and inputs aligned inside each; `wide: true` gives a control a
 full row. Works on demo and page-state panels; panels without headings are unchanged. A big
 page-state panel's strip lists only the values changed from their defaults. The reference page

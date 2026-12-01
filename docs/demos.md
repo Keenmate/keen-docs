@@ -103,22 +103,27 @@ A YAML list. Each control: `type`, `label`, at most one binding, plus options/va
 
 ### Big panels: groups
 
-A heading item — `- group: Title`, optionally `collapsed: true` — starts a group; every control
-below it belongs to it, up to the next heading. Controls above the first heading form a group
-without a title. The list stays flat on purpose: one level of indentation is hard to get wrong,
-nested `controls:` lists are not.
+A `group:` item holds its controls, indented under `controls:`; optionally `collapsed: true`.
+Nested rather than flat headings (`- group: X` followed by sibling controls, the first version) on
+purpose: what belongs to a group is what is indented under it, visibly. A panel has either groups
+or loose controls, not both.
 
 ```
 :::controls{cols=3}
 - group: Data
-- type: select
-  label: Rows
-  options: [10, 1000, 100000]
+  controls:
+    - type: select
+      label: Rows
+      options: [10, 1000, 100000]
 - group: Appearance
   collapsed: true
-- type: segmented
-  label: Density
-  options: [compact, normal, comfy]
+  controls:
+    - type: segmented
+      label: Density
+      options: [compact, normal, comfy]
+- actions:
+    - type: button
+      label: Refresh
 :::
 ```
 
@@ -127,20 +132,22 @@ nested `controls:` lists are not.
   custom property) — and stack on a narrow screen.
 - Inside a group the controls share one label/input grid (`subgrid`), so the inputs line up; a
   checkbox or a button sits in the input column.
-- Layout only: names, the `data-kd-control` indices and `control()` / `:::when` don't see groups.
-  The spec carries each control's group title, for the strip summary (`docs/page-state.md`).
-- Errors: a heading with no controls under it, a heading with any key but `group` / `collapsed`,
-  `cols` outside 1–6.
-- No headings → the one-row bar, unchanged.
+- Layout only: the parser flattens the sections, so names, the `data-kd-control` indices and
+  `control()` / `:::when` don't see groups. The spec carries each control's group title, for the
+  strip summary (`docs/page-state.md`).
+- Errors (named by section: "group `Data`, control 2: …"): a group without a title or without
+  `controls:`, a key other than `group` / `collapsed` / `controls` on a group, a loose control next
+  to groups, `cols` outside 1–6.
+- No groups → the one-row bar, unchanged.
 
 ### The actions row
 
-`- actions` — a bare item (or `- actions:`) — starts the **actions row**: the panel's last section,
-drawn as `.kd-controls__actions`, a full-bleed row under a rule at the bottom of the panel with its
-controls at the end (pure-admin's card footer actions). Buttons there — Refresh, Run, Clear — keep
-their place however the fields above wrap or whichever groups are open. Works in flat and grouped
-panels; any control type may sit there (an Auto-refresh checkbox next to Refresh). Errors: an empty
-actions row, a `group:` after it, a second `- actions`.
+`- actions:` with its controls indented under it, last in the list, is the **actions row**: drawn as
+`.kd-controls__actions`, a full-bleed row under a rule at the bottom of the panel with its controls
+at the end (pure-admin's card footer actions). Buttons there — Refresh, Run, Clear — keep their
+place however the fields above wrap or whichever groups are open. With groups or loose controls;
+any control type may sit there (an Auto-refresh checkbox next to Refresh). Errors: an empty
+`actions:`, anything after it, a second one.
 
 Behaviour:
 

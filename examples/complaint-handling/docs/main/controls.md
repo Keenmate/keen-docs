@@ -384,14 +384,14 @@ Here — and only here — controls can be **buttons** and can be **bound** to t
   label: Text size
   name: size
   value: 16
-- actions
-- type: button
-  label: Toggle (calls a method)
-  call: firstElementChild.click
-  variant: primary
-- type: button
-  label: Log a click
-  name: ping
+- actions:
+    - type: button
+      label: Toggle (calls a method)
+      call: firstElementChild.click
+      variant: primary
+    - type: button
+      label: Log a click
+      name: ping
 :::
 
 :::run
@@ -407,41 +407,44 @@ control('ping', () => out('clicked at ' + new Date().toLocaleTimeString()));
 - **Toggle** — `call: firstElementChild.click`: clicks the `<summary>`, a dotted method path.
 - **Log a click** — a button with no binding: `control('ping', fn)` runs on each click; `out()`
   prints into the demo.
-- The two buttons sit under `- actions`: the **actions row**, the panel's last row, its controls
+- The two buttons sit under `actions:`: the **actions row**, the panel's last row, its controls
   at the end. Buttons there keep their place however the fields above wrap (narrow the window to
   see the fields reflow and the buttons stay put).
 
 ## A big panel: groups
 
-A grid-sized demo has twenty knobs, and one wrapping row of twenty is a wall. A heading item
-`- group: Title` starts a group — every control below it belongs to it, up to the next heading:
+A grid-sized demo has twenty knobs, and one wrapping row of twenty is a wall. A `group:`
+holds its controls, indented under `controls:`:
 
 ````markdown
 :::controls{cols=3}
 - group: Data
-- type: select
-  label: Rows
-  …
+  controls:
+    - type: select
+      label: Rows
+      …
 - group: Appearance
   collapsed: true          ← a closed <details>; for the knobs most readers never touch
-- type: segmented
-  label: Density
-  …
-- type: text
-  label: Filter
-  wide: true               ← the group's full width, label above the input
-- actions                  ← the actions row: last, at the bottom right
-- type: button
-  label: Refresh
+  controls:
+    - type: segmented
+      label: Density
+      …
+    - type: text
+      label: Filter
+      wide: true           ← the group's full width, label above the input
+- actions:                 ← the actions row: last, at the bottom right
+    - type: button
+      label: Refresh
 :::
 ````
 
 - The groups sit side by side as columns — as many as fit, at most `cols` — and stack on a
   narrow screen. Inside a group the labels line up in one column and the inputs in another.
-- Without any `group:` heading the panel stays one row, as everywhere above.
+- Without groups the panel stays one row, as everywhere above. A panel has either groups or loose
+  controls, not both — a loose control would have no column to go to.
 - Groups are layout only: a control's `name` doesn't change, and neither does how `:::run` or
   `:::when` reach it.
-- `- actions` — a bare item, last in the panel — starts the **actions row**: Refresh, Run, Clear,
+- `actions:` — last in the list, its controls indented under it — is the **actions row**: Refresh, Run, Clear,
   always at the bottom right of the panel, under every group, whichever groups are open.
 
 :::demo
@@ -462,83 +465,87 @@ A grid-sized demo has twenty knobs, and one wrapping row of twenty is a wall. A 
 
 :::controls{cols=3}
 - group: Data
-- type: select
-  label: Rows
-  name: rows
-  options: [{ label: "3", value: 3 }, { label: "5", value: 5 }, { label: All, value: 8 }]
-  value: 8
-- type: text
-  label: Filter
-  name: filter
-  wide: true
-- type: select
-  label: Sort by
-  name: sort
-  options: [{ label: Number, value: 0 }, { label: Customer, value: 1 }, { label: Severity, value: 3 }]
-- type: segmented
-  label: Direction
-  name: dir
-  options: [{ label: "↑", value: asc }, { label: "↓", value: desc }]
+  controls:
+    - type: select
+      label: Rows
+      name: rows
+      options: [{ label: "3", value: 3 }, { label: "5", value: 5 }, { label: All, value: 8 }]
+      value: 8
+    - type: text
+      label: Filter
+      name: filter
+      wide: true
+    - type: select
+      label: Sort by
+      name: sort
+      options: [{ label: Number, value: 0 }, { label: Customer, value: 1 }, { label: Severity, value: 3 }]
+    - type: segmented
+      label: Direction
+      name: dir
+      options: [{ label: "↑", value: asc }, { label: "↓", value: desc }]
 - group: Selection
-- type: segmented
-  label: Mode
-  name: mode
-  options: [none, single, multi]
-  value: single
-- type: checkbox
-  label: Highlight on hover
-  name: hover
-  value: true
-- type: number
-  label: Preselect #
-  name: pre
-  value: 1042
+  controls:
+    - type: segmented
+      label: Mode
+      name: mode
+      options: [none, single, multi]
+      value: single
+    - type: checkbox
+      label: Highlight on hover
+      name: hover
+      value: true
+    - type: number
+      label: Preselect #
+      name: pre
+      value: 1042
 - group: Columns
-- type: checkbox
-  label: Channel
-  name: col-channel
-  value: true
-- type: checkbox
-  label: Severity
-  name: col-severity
-  value: true
-- type: checkbox
-  label: Status
-  name: col-status
-  value: true
+  controls:
+    - type: checkbox
+      label: Channel
+      name: col-channel
+      value: true
+    - type: checkbox
+      label: Severity
+      name: col-severity
+      value: true
+    - type: checkbox
+      label: Status
+      name: col-status
+      value: true
 - group: Appearance
   collapsed: true
-- type: segmented
-  label: Density
-  name: density
-  options: [compact, normal, comfy]
-  value: normal
-- type: checkbox
-  label: Striped
-  name: striped
-- type: radio
-  label: Borders
-  name: borders
-  options: [none, rows, all]
-  value: rows
-- type: number
-  label: Text size
-  name: size
-  value: 14
-- actions
-- type: checkbox
-  label: Auto-refresh
-  name: auto
-- type: button
-  label: Refresh
-  name: refresh
-- type: button
-  label: Clear selection
-  name: clear
-- type: button
-  label: Log selection
-  name: log
-  variant: primary
+  controls:
+    - type: segmented
+      label: Density
+      name: density
+      options: [compact, normal, comfy]
+      value: normal
+    - type: checkbox
+      label: Striped
+      name: striped
+    - type: radio
+      label: Borders
+      name: borders
+      options: [none, rows, all]
+      value: rows
+    - type: number
+      label: Text size
+      name: size
+      value: 14
+- actions:
+    - type: checkbox
+      label: Auto-refresh
+      name: auto
+    - type: button
+      label: Refresh
+      name: refresh
+    - type: button
+      label: Clear selection
+      name: clear
+    - type: button
+      label: Log selection
+      name: log
+      variant: primary
 :::
 
 :::run
@@ -606,29 +613,31 @@ past this panel after changing something:
 
 :::controls{state=big cols=2}
 - group: The complaint
-- type: segmented
-  label: Channel
-  name: channel
-  options: [{ label: E-mail, value: email }, { label: Phone, value: phone }]
-- type: select
-  label: Severity
-  name: severity
-  options: [{ label: Minor, value: minor }, { label: Major, value: major }]
-- type: checkbox
-  label: VIP customer
-  name: vip
+  controls:
+    - type: segmented
+      label: Channel
+      name: channel
+      options: [{ label: E-mail, value: email }, { label: Phone, value: phone }]
+    - type: select
+      label: Severity
+      name: severity
+      options: [{ label: Minor, value: minor }, { label: Major, value: major }]
+    - type: checkbox
+      label: VIP customer
+      name: vip
 - group: The handling
-- type: radio
-  label: Owner
-  name: owner
-  options: [{ label: Agent, value: agent }, { label: Team lead, value: lead }]
-- type: number
-  label: Reminders sent
-  name: reminders
-  value: 0
-- type: checkbox
-  label: Customer confirmed
-  name: confirmed
+  controls:
+    - type: radio
+      label: Owner
+      name: owner
+      options: [{ label: Agent, value: agent }, { label: Team lead, value: lead }]
+    - type: number
+      label: Reminders sent
+      name: reminders
+      value: 0
+    - type: checkbox
+      label: Customer confirmed
+      name: confirmed
 :::
 
 :::when{big.channel=email}
@@ -657,7 +666,7 @@ past this panel after changing something:
 
 ## Choosing a layout
 
-**One row** — no `group:` headings — is right for up to four or five controls. The reader takes in
+**One row** — no groups — is right for up to four or five controls. The reader takes in
 the whole panel at a glance, and in a page-state panel the strip lists every value.
 
 **Groups** start paying off around eight controls, or as soon as some of them belong together:
@@ -670,7 +679,7 @@ so whoever needs it knows where to look, and the panel's first look stays short.
 **`cols`** is rarely needed. Without it the groups fill the width at about 26rem each; set it when
 a panel has groups of very different heights and you want them in a fixed order, two by two.
 
-**`- actions`** is for what you *do* rather than *set*: Refresh, Run, Reset, Log. Put the buttons
+**`actions:`** is for what you *do* rather than *set*: Refresh, Run, Reset, Log. Put the buttons
 there and they're always in the same place — the bottom right of the panel — instead of wherever
 the row happened to wrap. A checkbox that belongs to an action (Auto-refresh) can sit with it.
 

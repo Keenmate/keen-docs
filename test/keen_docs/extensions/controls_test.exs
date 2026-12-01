@@ -298,43 +298,51 @@ x
     <x-el></x-el>
     :::
     :::controls{cols=2}
-    - type: checkbox
-      label: Loose
     - group: Data
-    - type: select
-      label: Rows
-      options: [10, 100]
-    - type: text
-      label: Filter
-      wide: true
+      controls:
+        - type: select
+          label: Rows
+          options: [10, 100]
+        - type: text
+          label: Filter
+          wide: true
     - group: Look
       collapsed: true
-    - type: segmented
-      label: Density
-      options: [compact, normal]
+      controls:
+        - type: segmented
+          label: Density
+          options: [compact, normal]
+    - actions:
+        - type: button
+          label: Refresh
     :::
     """
 
-    test "headings split the bar into groups; names and indices stay flat" do
+    test "groups hold their controls; names and indices stay flat" do
       html = body(@grouped)
 
       assert html =~ ~s(class="kd-controls kd-controls--grouped" style="--kd-cols: 2")
-      assert html =~ ~r/<div class="kd-controls__group"><div class="kd-controls__fields"><label class="kd-control kd-control--check"/
-      assert html =~ ~s(<fieldset class="kd-controls__group"><legend class="kd-controls__legend">Data</legend>)
+      assert html =~ ~s(<fieldset class="kd-controls__group"><legend class="kd-controls__legend">Data</legend><div class="kd-controls__fields"><label class="kd-control")
       assert html =~ ~s(<details class="kd-controls__group"><summary class="kd-controls__legend">Look</summary>)
       assert html =~ ~s(<label class="kd-control kd-control--wide" for=)
-      assert html =~ ~s(data-kd-control="3")
+      assert html =~ ~r/<\/details><div class="kd-controls__actions"><button[^>]*data-kd-control="3"[^>]*>Refresh<\/button><\/div><\/div>/
 
       assert Enum.map(spec(html), &{&1["name"], &1["group"]}) ==
-               [{"loose", nil}, {"rows", "Data"}, {"filter", "Data"}, {"density", "Look"}]
+               [{"rows", "Data"}, {"filter", "Data"}, {"density", "Look"}, {"refresh", nil}]
     end
 
-    test "no headings, no groups" do
+    test "no groups, no group markup" do
       refute body(":::demo\n<x-el></x-el>\n:::\n" <> @controls) =~ "kd-controls__group"
     end
 
-    test "a group state bar draws the groups in both copies" do
-      html = body(":::controls{state=st cols=3}\n- group: A\n- type: checkbox\n  label: On\n:::\n\n:::when{st.on}\nx\n:::\n")
+    test "the actions row in a panel without groups" do
+      flat = body(":::demo\n<x-el></x-el>\n:::\n:::controls\n- type: text\n  label: Q\n- actions:\n    - type: button\n      label: Run\n:::\n")
+      assert flat =~ ~r/<label class="kd-control" for="[^"]*">.*<\/label><div class="kd-controls__actions"><button[^>]*>Run<\/button><\/div><\/div>/s
+      refute flat =~ "kd-controls--grouped"
+    end
+
+    test "a grouped state bar draws the groups in both copies" do
+      html = body(":::controls{state=st cols=3}\n- group: A\n  controls:\n    - type: checkbox\n      label: On\n:::\n\n:::when{st.on}\nx\n:::\n")
       assert html |> String.split(~s(<legend class="kd-controls__legend">A</legend>)) |> length() == 3
       assert html |> String.split(~s(style="--kd-cols: 3")) |> length() == 3
     end
@@ -342,32 +350,18 @@ x
     test "mistakes" do
       bad = fn attrs, yaml -> body(":::demo\n<x-el></x-el>\n:::\n:::controls#{attrs}\n#{yaml}\n:::\n") end
       ok = "- type: checkbox\n  label: x"
+      group = fn title -> "- group: #{title}\n  controls:\n    - type: checkbox\n      label: #{title}" end
+      actions = "- actions:\n    - type: button\n      label: go"
 
-      assert bad.("", "- group: A\n- group: B\n" <> ok) =~ "group `A` has no controls"
-      assert bad.("", ok <> "\n- group: A") =~ "group `A` has no controls"
-      assert bad.("", "- group: A\n  label: y\n" <> ok) =~ "move `label` to a control"
-      assert bad.("", "- group: \"\"\n" <> ok) =~ "`group` needs a title"
+      assert bad.("", "- group: A\n- group: B\n  controls: []") =~ "group `A` needs `controls:`"
+      assert bad.("", "- group: A\n  label: y\n  controls: [x]") =~ "`label` belongs to a control"
+      assert bad.("", "- group: \"\"\n  controls: [x]") =~ "`group` needs a title"
+      assert bad.("", group.("A") <> "\n" <> ok) =~ "control 2: outside every group"
+      assert bad.("", "- group: A\n  controls:\n    - type: slider\n      label: s") =~ "group `A`, control 1: `type` must be one of"
+      assert bad.("", "- actions:\n" <> ok) =~ "`actions:` needs a list of controls"
+      assert bad.("", actions <> "\n" <> group.("A")) =~ "`actions:` comes last"
+      assert bad.("", ok <> "\n" <> actions <> "\n" <> actions) =~ "one `actions:` row per panel"
       assert bad.("{cols=9}", ok) =~ "`cols=9` — a number from 1 to 6"
-    end
-
-    test "the actions row: last, after the body, in flat and grouped bars" do
-      demo = ":::demo\n<x-el></x-el>\n:::\n"
-      flat = body(demo <> ":::controls\n- type: text\n  label: Q\n- actions\n- type: button\n  label: Refresh\n:::\n")
-      assert flat =~ ~r/<label class="kd-control" for="[^"]*">.*<\/label><div class="kd-controls__actions"><button[^>]*>Refresh<\/button><\/div><\/div>/s
-      refute flat =~ "kd-controls--grouped"
-
-      grouped = body(demo <> ":::controls\n- group: A\n- type: text\n  label: Q\n- actions:\n- type: button\n  label: Run\n:::\n")
-      assert grouped =~ ~r/<\/fieldset><div class="kd-controls__actions"><button[^>]*data-kd-control="1"[^>]*>Run/
-      assert Enum.map(spec(grouped), & &1["name"]) == ["q", "run"]
-    end
-
-    test "actions mistakes" do
-      bad = fn yaml -> body(":::demo\n<x-el></x-el>\n:::\n:::controls\n#{yaml}\n:::\n") end
-      ok = "- type: button\n  label: x"
-
-      assert bad.(ok <> "\n- actions") =~ "the actions row has no controls"
-      assert bad.("- actions\n" <> ok <> "\n- group: A\n- type: checkbox\n  label: y") =~ "move group `A` above `- actions`"
-      assert bad.("- actions\n" <> ok <> "\n- actions\n- type: checkbox\n  label: y") =~ "one `- actions` row per panel"
     end
   end
 end
