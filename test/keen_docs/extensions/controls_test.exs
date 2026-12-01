@@ -138,7 +138,7 @@ defmodule KeenDocs.Extensions.ControlsTest do
       html = Output.body_html(out)
 
       assert html =~ ~s(<div class="kd-controls kd-controls--state" id="kd-state-complaint" data-kd-state="complaint")
-      assert html =~ ~s(<div class="kd-state-pin" data-kd-pin="complaint" hidden>)
+      assert html =~ ~s(<div class="kd-state-pin" data-kd-pin="complaint" data-kd-scope="page" hidden>)
       # the pin carries a second copy of the controls, a view of the same state
       assert html |> String.split(~s(data-kd-state="complaint")) |> length() == 3
       refute html =~ "kd-demo-orphan"
@@ -209,6 +209,63 @@ defmodule KeenDocs.Extensions.ControlsTest do
     test "rendering is deterministic" do
       src = @state <> ":::when{complaint.channel=phone complaint.vip=true}\nx\n:::\n"
       assert body(src) == body(src)
+    end
+  end
+
+  describe "local states" do
+    defp role_bar(name, flags \\ "") do
+      ":::controls{state=#{name}#{flags}}\n- type: radio\n  label: Role\n  options: [user, admin]\n:::\n"
+    end
+
+    defp example(name, flags \\ "") do
+      role_bar(name, flags) <>
+        "\n:::when{#{name}.role=user}\nDenied.\n:::\n\n:::when{#{name}.role=admin}\nAllowed.\n:::\n"
+    end
+
+    test "a state is page-scoped unless marked local" do
+      assert body(role_bar("ex")) =~ ~s(data-kd-state="ex" data-kd-scope="page")
+      assert body(role_bar("ex", " local")) =~ ~s(data-kd-state="ex" data-kd-scope="local")
+      assert body(role_bar("ex", " local page")) =~ "`local` or `page`, not both"
+    end
+
+    test "front matter `controls: local` makes every state local; `page` overrides it" do
+      html = "---\ncontrols: local\n---\n" <> role_bar("a") <> role_bar("b", " page") |> KeenMarkdown.render(extensions: @extensions) |> Output.body_html()
+
+      assert html =~ ~s(data-kd-state="a" data-kd-scope="local")
+      assert html =~ ~s(data-kd-state="b" data-kd-scope="page")
+
+      bad = "---\ncontrols: nope\n---\n" <> role_bar("a") |> KeenMarkdown.render(extensions: @extensions) |> Output.body_html()
+      assert bad =~ "front matter `controls: nope` — use local or page"
+    end
+
+    test "a local bar and the :::when blocks it drives are framed together" do
+      html = body("Intro.\n\n" <> example("ex1", " local") <> "\nBetween.\n\n" <> example("ex2", " local"))
+
+      assert [_, one, two] = String.split(html, ~r/<div class="kd-scope" data-kd-scope="ex\d">/)
+      assert one =~ ~s(data-kd-state="ex1") and one =~ "Allowed."
+      refute one =~ ~s(data-kd-state="ex2")
+      # the frame closes after its last :::when, before the prose between the examples
+      assert [framed, after_] = String.split(one, "Allowed.</p></div></div>", parts: 2)
+      assert after_ =~ "Between." and not (framed =~ "Between.")
+      assert two =~ ~s(data-kd-state="ex2")
+      assert html =~ ~r/^<p>Intro.<\/p>\n?<div class="kd-scope"/
+    end
+
+    test "a page state, a local one with no readers, and readers in another container get no frame" do
+      refute body(example("ex")) =~ ~s(class="kd-scope")
+      refute body(role_bar("ex", " local")) =~ ~s(class="kd-scope")
+
+      nested = role_bar("ex", " local") <> "\n:::card\n:::when{ex.role=user}\nx\n:::\n:::\n\nAfter.\n"
+      refute body(nested) =~ ~s(class="kd-scope")
+    end
+
+    test "a nested :::when stays inside its frame; tags balance" do
+      nested = role_bar("ex", " local") <> "\n:::when{ex.role=user}\nOuter.\n\n:::when{ex.role=admin}\nInner.\n:::\n:::\n\nAfter.\n"
+      html = body(nested)
+      assert html =~ ~s(<div class="kd-scope" data-kd-scope="ex">)
+      assert html |> String.split("<div") |> length() == html |> String.split("</div>") |> length()
+      assert [_, tail] = String.split(html, "Inner.", parts: 2)
+      assert tail =~ ~r/^<\/p><\/div><\/div><\/div><p>After/
     end
   end
 end

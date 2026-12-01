@@ -44,7 +44,8 @@ flowchart LR
 :::
 ````
 
-- **`:::controls{state=name}`** — a named state for the whole page, rendered where it is written.
+- **`:::controls{state=name}`** — a named state, rendered where it is written; page-wide unless
+  marked `local` (see *Page scope and local scope*).
   The name is lowercase letters, digits, `-`, `_`. One bar per state; a page may have several.
   Controls: `select`, `radio`, `checkbox`, `text`, `number` (same keys as a demo bar — `label`,
   `name`, `options`, `value`). **No buttons and no bindings**: a state only holds values.
@@ -84,10 +85,10 @@ flowchart LR
 ## The runtime
 
 One module, [`controls.js`](../priv/web/keendocs/controls.js), loaded once per page with any bar
-(keyed footer asset). For page states it:
+(keyed footer asset). For named states it:
 
 - holds one value map per state; the bar and its pin copy are two views, kept in sync;
-- **reads the URL** first: `?complaint.channel=phone&complaint.vip=true` opens that situation
+- **reads the URL** first (page states only): `?complaint.channel=phone&complaint.vip=true` opens that situation
   (unknown values are ignored); on every change it writes back only the values that differ from
   the declared defaults, with `history.replaceState` (no history entry per click);
 - toggles every `:::when`, then hides **table-of-contents** entries whose heading sits in a hidden
@@ -96,24 +97,61 @@ One module, [`controls.js`](../priv/web/keendocs/controls.js), loaded once per p
 
 No globals: state lives in the module; demos' bars keep theirs on the bar (`bar.kdControl`).
 
+## Page scope and local scope
+
+Two different situations, told apart **explicitly** — never guessed from where blocks sit:
+
+- **page** (the default) — one bar describes the reader's situation and content all over the page
+  depends on it (the complaint process). Its values travel in the URL; its pin shows while its
+  content is on screen.
+- **local** — a series of examples, each with its own bar right next to what it switches ("a plain
+  user does X → this happens"). Not in the URL (ten examples would fill it, and nobody shares
+  "example 7 set to admin"); framed with its examples; one local pin at a time.
+
+```markdown
+---
+controls: local                ← front matter: every state on this page is local…
+---
+:::controls{state=reopen}      ← local (from the front matter)
+:::controls{state=overview page}   ← …unless the bar says `page`
+:::controls{state=ex1 local}   ← on a page without the front matter key: local just for this bar
+```
+
+`local` and `page` together on one bar, or a front-matter value other than `local` / `page`, are
+errors. Worked example: `examples/complaint-handling/docs/main/who-can-do-what.md`.
+
+**The frame.** A local bar and the `:::when` blocks reading it are drawn as one box, the bar as its
+header (`<div class="kd-scope" data-kd-scope="name">`). Extensions can't rewrite the tree, so the
+frame's tags are emitted by its first and last blocks: it is drawn when the bar and the `:::when`s
+share one list of siblings (directly or via the blocks containing them) and both ends of that run are
+the state's own blocks. Otherwise — readers inside a `:::card`, interleaved examples, no readers — the
+content renders unframed. Prose between the bar and its last `:::when` is inside the frame.
+
 ## The pin
 
-A long page scrolls far past its bar. While the bar is scrolled away above **and** a `:::when`
-reading the state is on screen, a **strip** docks at the top of the content, right under the
+A long page scrolls far past its bar. A **strip** docks at the top of the content, right under the
 navbar: "Channel: Phone · Severity: Major · VIP customer: yes ▾". Clicking it opens the full
 controls as a popover (`pureCss.menus.open` — Esc / outside click close it, per the
 frontend-runtime rule).
 
-- A full-width, opaque band (accent edge on the left) — it reads as part of the chrome, not a pill
-  floating over the text. (The first version was a floating pill: easy to miss, yet in the way.)
-- The runtime moves every state's strip into one `.kd-state-dock`, the first child of the content's
-  **scroll box** (`.pc-layout__content` in the shell; the page's `main`/`article` when the whole
-  document scrolls), `position: sticky; top: var(--kd-pin-top, 0)`. Several states stack.
-- The strip takes real space; showing or hiding it corrects the scroll by its height, so the text
-  being read doesn't move.
-- Visibility: two `IntersectionObserver`s rooted at the scroll box (the bar; the state's `:::when`
-  blocks) trigger the check, and the bar's position is read live — a jump past the bar (an anchor
-  link) never makes it intersect, so no observer entry would report it. No scroll or resize listener.
+- **Page state**: shown while its bar is scrolled away above **and** a `:::when` reading it is on
+  screen. Several page states stack.
+- **Local states take turns**: the strip shows the last local bar scrolled past — also in the prose
+  between examples — until its example (its frame, or its `:::when`s) has left the screen *and* the
+  next local bar is on screen to take its place.
+- A full-width, opaque band (accent edge on the left) — part of the chrome, not a pill floating over
+  the text. (The first version was a floating pill: easy to miss, yet in the way.)
+- The runtime moves every strip into one `.kd-state-dock`, the first child of the content's **scroll
+  box** (`.pc-layout__content` in the shell; the page's `main`/`article` when the whole document
+  scrolls), `position: sticky; top: var(--kd-pin-top, 0); height: 0`. The strip **covers** the top
+  edge of the content, as the navbar does. Reserving its space was tried: the text slides under a
+  sticky strip anyway, and a reserved, scroll-corrected space flip-flops at the end of the page,
+  where the browser clamps the correction.
+- "On screen" excludes what a strip covers; that height is measured once, so whether a strip is
+  shown can't change the answer (no flicker).
+- Checked on every scroll of the content (passive listener, at most once a frame) and on every
+  change. IntersectionObservers were tried: they report crossings, and a jump past the bar (an
+  anchor link) or the last pixels of a scroll often cross nothing.
 - Hidden in print.
 
 ## Errors (shown on the page, `kd-demo-orphan`)
@@ -121,4 +159,5 @@ frontend-runtime rule).
 `:::when`: no condition; a key that isn't `state.control`; an unknown state ("declare it with
 `:::controls{state=…}`"); an unknown control; a value the control can't take ("use one of: …").
 The branch's content is still rendered after the error box. `:::controls{state=…}`: a bad name, a
-second bar for the same state, a button, a binding, plus every demo-bar body error.
+second bar for the same state, a button, a binding, `local` and `page` together, a front-matter
+`controls:` other than `local` / `page`, plus every demo-bar body error.

@@ -65,7 +65,8 @@ for (const bar of document.querySelectorAll(".kd-controls[data-kd-state]")) {
   const name = bar.dataset.kdState;
   if (!states.has(name)) {
     const spec = JSON.parse(bar.dataset.kdControls);
-    states.set(name, { name, spec, values: new Map(spec.map((c) => [c.name, c.value])), bars: [] });
+    const local = bar.dataset.kdScope === "local";
+    states.set(name, { name, spec, local, values: new Map(spec.map((c) => [c.name, c.value])), bars: [] });
   }
   states.get(name).bars.push(bar);
 }
@@ -85,8 +86,10 @@ const shown = (c, v) =>
 
 if (states.size) {
   // The URL overrides the declared initial values: ?complaint.channel=phone opens that situation.
+  // Page states only — a local state is one example's knobs, not the reader's situation.
   const params = new URLSearchParams(location.search);
   for (const s of states.values()) {
+    if (s.local) continue;
     for (const c of s.spec) {
       const raw = params.get(`${s.name}.${c.name}`);
       const v = raw === null ? undefined : fromText(c, raw);
@@ -131,6 +134,7 @@ if (states.size) {
   const writeUrl = () => {
     const url = new URL(location.href);
     for (const s of states.values()) {
+      if (s.local) continue;
       for (const c of s.spec) {
         const key = `${s.name}.${c.name}`;
         const v = s.values.get(c.name);
@@ -151,7 +155,7 @@ if (states.size) {
             sync(s);
             applyWhens();
             writeUrl();
-            pins.get(s.name)?.update();
+            refreshPins();
             document.dispatchEvent(new CustomEvent("kd-state", { detail: { state: s.name, name: c.name, value: s.values.get(c.name) } }));
           });
         }
@@ -161,12 +165,18 @@ if (states.size) {
   applyWhens();
 
   // ── the pin: a strip docked at the top of the content ─────────────────────────────────────────
-  // Shown while the state's bar is scrolled away above AND a :::when reading the state is on screen.
-  // The strips live in one dock, moved to the top of the content's scroll box and sticky there: they
-  // take real space (nothing hides behind them), and showing / hiding one corrects the scroll by its
-  // height so the text being read doesn't move. The summary opens the copy of the controls as a
-  // pureCss menu layer (Esc / outside close).
-  const pins = new Map();
+  // A page state's pin shows while its bar is scrolled away above AND a :::when reading it is on
+  // screen. Local states take turns: the pin shows the last local bar scrolled past — also in the
+  // prose between examples — until its example (its frame, or its :::when blocks) has left the screen
+  // and the next local bar is on screen to take its place. "On screen" is read live and excludes
+  // what sits behind the dock.
+  // The strips live in one dock, moved to the top of the content's scroll box and sticky there. The
+  // dock has no height: a strip covers the top edge of the content, as the navbar does, so showing or
+  // hiding one moves nothing (reserving its space can't help — the text has to slide under a sticky
+  // strip anyway — and a reserved, scroll-corrected space flip-flops at the end of the page, where
+  // the browser clamps the correction). The summary opens the copy of the controls as a pureCss menu
+  // layer (Esc / outside close).
+  const pins = [];
   const scrollBox = (el) => {
     for (let n = el.parentElement; n && n !== document.body; n = n.parentElement) {
       if (/(auto|scroll)/.test(getComputedStyle(n).overflowY)) return n;
@@ -175,64 +185,86 @@ if (states.size) {
   };
   const firstPin = document.querySelector(".kd-state-pin[data-kd-pin]");
   const box = firstPin && scrollBox(firstPin);
-  const scroller = box || document.scrollingElement;
   const dock = document.createElement("div");
   dock.className = "kd-state-dock";
   if (firstPin) (box || firstPin.closest("main, article") || document.body).prepend(dock);
+  // The bar is away once it ends above the visible area. Read live, not from the observer: a jump
+  // (an anchor link) from below the bar to past it never makes it intersect, so no entry reports it.
+  const navbar = box ? null : document.querySelector(".pc-navbar");
+  const cut = navbar ? Math.round(navbar.getBoundingClientRect().height) : 0;
+  const visibleTop = () => (box ? box.getBoundingClientRect().top : cut);
+  const visibleBottom = () => (box ? box.getBoundingClientRect().bottom : innerHeight);
+  // What a shown strip covers — measured once, so whether one is shown right now can't change the
+  // answer (a strip that hides what decides it would flicker).
+  let covered = 0;
+  const visible = (el) => {
+    const r = el.getBoundingClientRect();
+    return r.height > 0 && r.bottom > visibleTop() + covered && r.top < visibleBottom();
+  };
+  // Looked at again on every scroll of the content (passive, at most once a frame). Observers were
+  // tried: they report crossings, and the last few pixels of a scroll often cross nothing.
+  let queued = false;
+  const onScroll = () => {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(() => { queued = false; refreshPins(); });
+  };
+
   for (const s of states.values()) {
     const pin = document.querySelector(`.kd-state-pin[data-kd-pin="${CSS.escape(s.name)}"]`);
-    if (!pin || !("IntersectionObserver" in window)) continue;
+    if (!pin) continue;
     dock.append(pin);
     const button = pin.querySelector(".kd-state-pin__summary");
     const panel = pin.querySelector(".kd-state-pin__panel");
     const bar = s.bars[0];
-    const readers = whens.filter((w) => w.conds.some(([st]) => st === s.name)).map((w) => w.el);
-    const onScreen = new Set();
-    // The bar is away once it ends above the visible area. Read live, not from the observer: a jump
-    // (an anchor link) from below the bar to past it never makes it intersect, so no entry reports it.
-    const navbar = box ? null : document.querySelector(".pc-navbar");
-    const cut = navbar ? Math.round(navbar.getBoundingClientRect().height) : 0;
-    const barAway = () => bar.getBoundingClientRect().bottom <= (box ? box.getBoundingClientRect().top : cut);
+    const frame = s.local ? document.querySelector(`.kd-scope[data-kd-scope="${CSS.escape(s.name)}"]`) : null;
+    const content = frame ? [frame] : whens.filter((w) => w.conds.some(([st]) => st === s.name)).map((w) => w.el);
+    const open = () => pin.classList.contains("kd-state-pin--open");
 
     const close = () => {
       const ov = window.pureCss && pureCss.overlay;
       if (!(ov && ov.close(panel))) { pin.classList.remove("kd-state-pin--open"); button.setAttribute("aria-expanded", "false"); }
     };
-    const update = () => {
-      button.textContent = s.spec.map((c) => `${c.label}: ${shown(c, s.values.get(c.name))}`).join(" · ") + " ▾";
-      const show = pin.classList.contains("kd-state-pin--open") || (barAway() && [...onScreen].some((el) => !el.classList.contains("kd-when--off")));
-      if (pin.hidden !== show) return;
-      // Keep what's on screen where it is: measure something below the dock across the toggle.
-      const ref = [...onScreen][0] || bar;
-      const before = ref.getBoundingClientRect().top;
-      pin.hidden = !show;
-      const shift = ref.getBoundingClientRect().top - before;
-      if (shift) scroller.scrollTop += shift;
-    };
-
     button.addEventListener("click", () => {
-      if (pin.classList.contains("kd-state-pin--open")) return close();
+      if (open()) return close();
       pin.classList.add("kd-state-pin--open");
       button.setAttribute("aria-expanded", "true");
       const menus = window.pureCss && pureCss.menus;
       if (menus) {
         menus.open(panel, button, {
           placement: "bottom-start",
-          onClose: () => { pin.classList.remove("kd-state-pin--open"); button.setAttribute("aria-expanded", "false"); update(); }
+          onClose: () => { pin.classList.remove("kd-state-pin--open"); button.setAttribute("aria-expanded", "false"); refreshPins(); }
         });
       }
     });
 
-    // The scroll box is the root; on a page that scrolls as a whole, the fixed navbar is cut off.
-    const options = { root: box, rootMargin: `-${cut}px 0px 0px 0px` };
-    new IntersectionObserver(update, options).observe(bar);
-    const io = new IntersectionObserver((entries) => {
-      for (const e of entries) e.isIntersecting ? onScreen.add(e.target) : onScreen.delete(e.target);
-      update();
-    }, options);
-    readers.forEach((el) => io.observe(el));
-
-    pins.set(s.name, { update });
-    update();
+    pins.push({
+      s, pin, bar, open,
+      summary: () => { button.textContent = s.spec.map((c) => `${c.label}: ${shown(c, s.values.get(c.name))}`).join(" · ") + " ▾"; },
+      away: () => bar.getBoundingClientRect().bottom <= visibleTop(),
+      reading: () => content.some((el) => !el.classList.contains("kd-when--off") && visible(el)),
+      content
+    });
   }
+
+  if (pins.length) {
+    (box || window).addEventListener("scroll", onScroll, { passive: true });
+    const { pin } = pins[0];
+    pin.hidden = false;
+    covered = pin.offsetHeight;
+    pin.hidden = true;
+  }
+
+  function refreshPins() {
+    const locals = pins.filter((p) => p.s.local);
+    const i = locals.findLastIndex((p) => p.away());
+    const next = locals[i + 1];
+    const current = i >= 0 && (locals[i].reading() || !(next && visible(next.bar))) ? locals[i] : null;
+    for (const p of pins) {
+      p.summary();
+      const show = p.open() || (p.s.local ? p === current : p.away() && p.reading());
+      if (p.pin.hidden === show) p.pin.hidden = !show;
+    }
+  }
+  refreshPins();
 }

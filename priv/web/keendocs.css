@@ -81,6 +81,9 @@ body {
 .kd-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.8rem 1.6rem; padding: 0.96rem 1.6rem; border: 1px solid var(--kd-border); border-radius: 0.6rem; background: var(--base-subtle-bg, #f1f5f9); font-size: 1.36rem; }
 .kd-demo > .kd-controls { border-bottom: 0; border-radius: 0.6rem 0.6rem 0 0; }
 .kd-controls--state { margin: 1.6rem 0; }
+/* A local state's frame: its bar and the :::when blocks it drives, one box; the bar is its header. */
+.kd-scope { margin: 2.4rem 0; padding: 0 1.6rem 0.4rem; border: 1px solid var(--kd-border); border-radius: 0.6rem; }
+.kd-scope > .kd-controls--state:first-child { margin: 0 -1.6rem 1.6rem; border-width: 0 0 1px; border-radius: 0.6rem 0.6rem 0 0; }
 .kd-controls + .kd-demo-live { border-top-left-radius: 0; border-top-right-radius: 0; }
 .kd-control { display: inline-flex; align-items: center; gap: 0.64rem; margin: 0; }
 .kd-control__label { color: var(--base-text-color-2, #64748b); font-size: 1.28rem; font-weight: 600; }
@@ -104,7 +107,7 @@ body {
 /* The pin: a zero-height sticky slot under the fixed navbar (4.8rem, pure-css' .pc-navbar), so it
    takes no space in the flow; its summary floats over the content while the state's bar is
    scrolled away. The panel is a pureCss menu layer, positioned by pure-css when open. */
-.kd-state-dock { position: sticky; top: var(--kd-pin-top, 0); z-index: 30; }
+.kd-state-dock { position: sticky; top: var(--kd-pin-top, 0); z-index: 30; height: 0; }
 .kd-state-pin { display: flex; align-items: center; padding: 0.64rem 3.2rem; background: var(--base-main-bg, #fff); border-bottom: 1px solid var(--base-border-color, #cbd5e1); border-left: 0.4rem solid var(--base-primary-color, #2563eb); box-shadow: 0 0.2rem 0.6rem rgba(0, 0, 0, 0.08); }
 .kd-state-pin[hidden] { display: none; }
 .kd-state-pin__summary { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0.4rem 1.2rem; border: 1px solid var(--base-border-color, #cbd5e1); border-radius: var(--pc-border-radius, 6px); background: transparent; color: var(--base-text-color-1, #1a2233); font: inherit; font-size: 1.36rem; font-weight: 600; cursor: pointer; }

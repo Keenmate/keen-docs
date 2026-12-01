@@ -7,9 +7,15 @@ defmodule KeenDocs.Extensions.Controls do
     * **A demo's bar** (no `state`) — directly after a `:::demo` (before or after its `:::run`),
       drawn *inside* the demo above its live area; its controls drive the demo's element
       (bindings, or `control(name, fn)` in `:::run`). See `KeenDocs.Extensions.Demo`.
-    * **A page state** (`:::controls{state=complaint}`) — stands anywhere, rendered where it is
-      written, holds named values for the whole page. A compact copy (the *pin*, a strip docked at the top of the content) sticks under the
-      navbar while the bar is scrolled away and content reading the state is on screen.
+    * **A named state** (`:::controls{state=complaint}`) — stands anywhere, rendered where it is
+      written; `:::when` blocks read it. Its *scope* says what it is:
+      * **page** (the default) — the reader's situation for the whole page: its values travel in
+        the URL, and a compact copy (the *pin*, a strip docked at the top of the content) shows
+        while the bar is scrolled away and content reading the state is on screen.
+      * **local** (`:::controls{state=ex1 local}`) — one example's knobs: not in the URL, framed
+        together with the `:::when` blocks it drives (when they are its siblings), and only one
+        local pin shows at a time — the example being read.
+      A page sets the default with front matter `controls: local`; `page` on a bar overrides it.
 
   `:::when{complaint.channel=phone complaint.vip=true}` shows its content only while every
   condition holds (`state.control=value`, ANDed). Every branch is rendered on the server with a
@@ -34,21 +40,32 @@ defmodule KeenDocs.Extensions.Controls do
   def raw_directives, do: ~w(controls)
 
   @impl true
-  def document(_meta, tree, ctx) do
+  def document(meta, tree, ctx) do
     {demos, paired} = pair(tree)
-    bars = state_bars(tree)
-    states = for {:ok, name, controls} <- bars, into: %{}, do: {name, controls}
+    bars = state_bars(tree, default_scope(meta))
+    states = for {:ok, name, controls, _scope} <- bars, into: %{}, do: {name, controls}
+    locals = for {:ok, name, _controls, "local"} <- bars, do: name
+    {bar_marks, when_marks} = frames(tree, locals)
 
-    Context.put_private(ctx, __MODULE__, %{demos: demos, paired: paired, bars: bars, states: states})
+    Context.put_private(ctx, __MODULE__, %{
+      demos: demos,
+      paired: paired,
+      bars: bars,
+      states: states,
+      bar_marks: bar_marks,
+      when_marks: when_marks
+    })
   end
 
   # ── rendering ──────────────────────────────────────────────────────────────
 
   @impl true
   def render({:directive, "controls", %{"state" => _}, _children}, ctx) do
+    {mark, ctx} = pop(ctx, :bar_marks)
+
     case pop(ctx, :bars) do
-      {{:ok, name, controls}, ctx} -> {state_bar(name, controls), runtime(ctx)}
-      {{:error, message}, ctx} -> {Bar.error(message), ctx}
+      {{:ok, name, controls, scope}, ctx} -> {framed(mark, state_bar(name, controls, scope)), runtime(ctx)}
+      {{:error, message}, ctx} -> {framed(mark, Bar.error(message)), ctx}
     end
   end
 
@@ -61,6 +78,13 @@ defmodule KeenDocs.Extensions.Controls do
   end
 
   def render({:directive, "when", attrs, children}, ctx) do
+    # Popped before the children render: a nested :::when comes later in the (pre-order) queue.
+    {mark, ctx} = pop(ctx, :when_marks)
+    {html, ctx} = render_when(attrs, children, ctx)
+    {framed(mark, html), ctx}
+  end
+
+  defp render_when(attrs, children, ctx) do
     states = get(ctx).states
     {body, ctx} = Renderer.render_nodes(children, ctx)
 
@@ -102,17 +126,28 @@ defmodule KeenDocs.Extensions.Controls do
   # The bar where it is written, then its pin: a strip holding a summary button (filled by the
   # runtime) and a second copy of the controls in a popover — both copies are views of one state,
   # kept in sync by the runtime, which also moves the strip to the top of the content's scroll box.
-  defp state_bar(name, controls) do
+  defp state_bar(name, controls, scope) do
     uid = "kd-state-#{name}"
-    data = [{"data-kd-state", name}]
+    data = [{"data-kd-state", name}, {"data-kd-scope", scope}]
 
     [
       Bar.render(controls, uid, class: "kd-controls--state", attrs: [{"id", uid} | data]),
-      ~s(<div class="kd-state-pin" data-kd-pin="#{HTML.esc(name)}" hidden>),
+      ~s(<div class="kd-state-pin" data-kd-pin="#{HTML.esc(name)}" data-kd-scope="#{scope}" hidden>),
       ~s(<button type="button" class="kd-state-pin__summary" aria-expanded="false" aria-controls="#{uid}-pin"></button>),
       ~s(<div class="kd-state-pin__panel" id="#{uid}-pin">),
       Bar.render(controls, "#{uid}-pin", class: "kd-controls--state", attrs: data),
       "</div></div>"
+    ]
+  end
+
+  # A local state's frame opens on its first block and closes after its last (see frames/2).
+  defp framed(nil, html), do: html
+
+  defp framed(%{open: open, close: close?}, html) do
+    [
+      if(open, do: ~s(<div class="kd-scope" data-kd-scope="#{HTML.esc(open)}">), else: ""),
+      html,
+      if(close?, do: "</div>", else: "")
     ]
   end
 
@@ -165,12 +200,30 @@ defmodule KeenDocs.Extensions.Controls do
 
   # ── the whole-tree pass ────────────────────────────────────────────────────
 
-  # Every page-state bar in render order: `{:ok, name, controls}` or `{:error, message}`. A name
+  # The page's default scope, from front matter `controls: local | page` (absent = page).
+  defp default_scope(meta) do
+    case meta["controls"] do
+      nil -> {:ok, "page"}
+      v when v in ["page", "local"] -> {:ok, v}
+      v -> {:error, "front matter `controls: #{v}` — use local or page"}
+    end
+  end
+
+  defp scope(attrs, default) do
+    case {attrs["local"], attrs["page"]} do
+      {true, true} -> {:error, "`local` or `page`, not both"}
+      {true, _} -> {:ok, "local"}
+      {_, true} -> {:ok, "page"}
+      _ -> default
+    end
+  end
+
+  # Every state bar in render order: `{:ok, name, controls, scope}` or `{:error, message}`. A name
   # declared twice is an error on the second bar (the first one stays the state).
-  defp state_bars(tree) do
+  defp state_bars(tree, default) do
     tree
     |> collect_states()
-    |> Enum.map_reduce(MapSet.new(), fn {name, body}, seen ->
+    |> Enum.map_reduce(MapSet.new(), fn {name, attrs, body}, seen ->
       cond do
         not Regex.match?(~r/^[a-z][a-z0-9_-]*$/, name) ->
           {{:error, "state name `#{name}` — use lowercase letters, digits, - and _"}, seen}
@@ -179,8 +232,10 @@ defmodule KeenDocs.Extensions.Controls do
           {{:error, "page state `#{name}` is already declared above — one bar per state"}, seen}
 
         true ->
-          case Bar.parse(body, :state) do
-            {:ok, controls} -> {{:ok, name, controls}, MapSet.put(seen, name)}
+          with {:ok, scope} <- scope(attrs, default),
+               {:ok, controls} <- Bar.parse(body, :state) do
+            {{:ok, name, controls, scope}, MapSet.put(seen, name)}
+          else
             {:error, message} -> {{:error, message}, seen}
           end
       end
@@ -190,9 +245,78 @@ defmodule KeenDocs.Extensions.Controls do
 
   defp collect_states(nodes) do
     Enum.flat_map(nodes, fn
-      {:directive, "controls", %{"state" => name}, children} -> [{to_string(name), raw_text(children)}]
+      {:directive, "controls", %{"state" => name} = attrs, children} -> [{to_string(name), attrs, raw_text(children)}]
       {:directive, _, _, children} when is_list(children) -> collect_states(children)
       _ -> []
+    end)
+  end
+
+  # Frames for local states. A local state's bar and the :::when blocks reading it are framed together
+  # when they share one list of siblings (directly, or via the blocks containing them) and both ends
+  # of that run are the state's own blocks — those two blocks emit the frame's tags. A run that
+  # overlaps another frame in the same list, or a state with no readers, gets no frame.
+  # Returns one mark (`nil` or `%{open: name | nil, close: bool}`) per state bar and per :::when, in
+  # render (pre-)order — the order their render clauses pop them.
+  defp frames(tree, locals) do
+    items = walk(tree, [])
+
+    {marks, _ranges} =
+      Enum.reduce(locals, {%{}, []}, fn name, {marks, ranges} ->
+        bar = Enum.find_value(items, fn {path, {:bar, ^name}} -> path; _ -> nil end)
+        readers = for {path, {:when, read}} <- items, name in read, do: path
+
+        with true <- readers != [],
+             {prefix, lo, hi} = range <- frame(bar, readers),
+             false <- Enum.any?(ranges, fn {p, l, h} -> p == prefix and not (hi < l or lo > h) end) do
+          marks =
+            marks
+            |> Map.update(prefix ++ [lo], %{open: name, close: false}, &%{&1 | open: name})
+            |> Map.update(prefix ++ [hi], %{open: nil, close: true}, &%{&1 | close: true})
+
+          {marks, [range | ranges]}
+        else
+          _ -> {marks, ranges}
+        end
+      end)
+
+    {for({path, {:bar, _}} <- items, do: marks[path]), for({path, {:when, _}} <- items, do: marks[path])}
+  end
+
+  defp frame(nil, _readers), do: nil
+
+  defp frame(bar, readers) do
+    paths = [bar | readers]
+    prefix = Enum.reduce(paths, &common_prefix/2)
+    depth = length(prefix)
+
+    if Enum.any?(paths, &(length(&1) == depth)) do
+      nil
+    else
+      {lo, hi} = paths |> Enum.map(&Enum.at(&1, depth)) |> Enum.min_max()
+      if (prefix ++ [lo]) in paths and (prefix ++ [hi]) in paths, do: {prefix, lo, hi}
+    end
+  end
+
+  defp common_prefix([x | a], [x | b]), do: [x | common_prefix(a, b)]
+  defp common_prefix(_, _), do: []
+
+  # State bars and :::when blocks with their tree paths, in pre-order (the render order).
+  defp walk(nodes, path) do
+    nodes
+    |> Enum.with_index()
+    |> Enum.flat_map(fn
+      {{:directive, "controls", %{"state" => name}, _}, i} ->
+        [{path ++ [i], {:bar, to_string(name)}}]
+
+      {{:directive, "when", attrs, children}, i} ->
+        read = attrs |> Map.keys() |> Enum.map(&(&1 |> String.split(".") |> hd())) |> Enum.uniq()
+        [{path ++ [i], {:when, read}} | walk(children, path ++ [i])]
+
+      {{:directive, _, _, children}, i} when is_list(children) ->
+        walk(children, path ++ [i])
+
+      _ ->
+        []
     end)
   end
 
@@ -242,7 +366,8 @@ defmodule KeenDocs.Extensions.Controls do
     |> String.trim("\n")
   end
 
-  defp get(ctx), do: Context.get_private(ctx, __MODULE__, %{demos: [], paired: [], bars: [], states: %{}})
+  defp get(ctx),
+    do: Context.get_private(ctx, __MODULE__, %{demos: [], paired: [], bars: [], states: %{}, bar_marks: [], when_marks: []})
 
   defp pop(ctx, key) do
     state = get(ctx)

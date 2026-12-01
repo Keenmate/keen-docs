@@ -43,7 +43,7 @@ Controls produce **page state**. Targets react to it:
    that document the attribute itself); elsewhere it is a render-time error box. `call: clear`
    invokes a method. `control(name, fn)` in `:::run` stays as the escape hatch.
 5. **The pin**: while the bar is scrolled away and a `:::when` reading the state is on screen, a
-   strip docks at the top of the content (full-width band in the scroll box, taking real space) and
+   strip docks at the top of the content (full-width band over the top edge of the scroll box) and
    opens the controls as a popover. *Was a floating pill first — the owner found it both easy to miss
    and in the way (2026-12-01).*
 6. **State in the URL** (`?complaint.channel=phone`), non-default values only, `replaceState`.
@@ -51,6 +51,9 @@ Controls produce **page state**. Targets react to it:
    the selected situation (the captions say which).
 8. **Table of contents** lists only headings in visible branches, updated on change.
 9. **Initial values**: the control's `value`; the URL overrides it. Nothing is read back from content.
+10. **Page vs local scope** (2026-12-01): `local` on a bar (or front matter `controls: local`, with
+    `page` to override) — not in the URL, framed with its `:::when`s, local pins take turns.
+    *Built; the owner wants to see the frame and the turn-taking at work before it's final.*
 
 ## `:::when`
 

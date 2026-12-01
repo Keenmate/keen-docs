@@ -6,6 +6,24 @@ everything lives under Unreleased until the first tagged version.
 
 ## [Unreleased]
 
+### Added — local states: a series of examples, each with its own bar (2026-12-01)
+
+A page state describes the reader's situation for the whole page; a **local** state is one
+example's knobs. `:::controls{state=ex1 local}`, or front matter `controls: local` for every state
+on the page (`page` on a bar overrides it).
+
+- Local states stay out of the URL.
+- A local bar and the `:::when` blocks it drives are framed as one box, the bar as its header
+  (`.kd-scope`) — when they are siblings and the run starts and ends with the state's own blocks.
+- Local pins take turns: the strip shows the last local bar scrolled past, also between examples,
+  until its example has left the screen and the next bar is on screen.
+- The pin strip now overlays the top edge (zero-height dock) instead of reserving space with a
+  scroll correction, which flip-flopped at the end of the page; visibility is checked on scroll
+  (passive, once a frame) instead of by IntersectionObservers, which missed small final scrolls.
+- keen-markdown: mermaid's own start-on-load is switched off before `load`, so diagrams in hidden
+  branches are no longer drawn at zero size (`translate(undefined, NaN)` errors).
+- Example page: `examples/complaint-handling/docs/main/who-can-do-what.md`.
+
 ### Changed — the page-state pin is a strip docked at the top of the content (2026-12-01)
 
 The floating pill (a zero-height sticky slot after the bar) was easy to miss yet hid the text under
